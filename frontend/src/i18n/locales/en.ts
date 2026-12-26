@@ -1566,7 +1566,7 @@ export const en = {
     weeklyDigest: "Also send a weekly summary every Monday",
     weeklyDigestHelp: "Low stock, lots about to expire and open purchase orders, in one email. Nothing is sent in a week with nothing to report.",
     title: "Email alerts",
-    help: "When a low-stock, capacity, expiry or overdue-order alert is raised, an email is sent to this address.",
+    help: "When a low-stock, capacity, expiry or overdue-order alert is raised, an email is sent to this address. It has to be the address of someone in this workspace.",
     address: "Send alerts to",
     enable: "Send an email for each new alert",
     saved: "Alert email settings saved",

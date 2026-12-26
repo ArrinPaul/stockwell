@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalAction, internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { alertRecipient } from "./lib/activity";
 import { MANAGE_ROLES } from "./lib/auth";
 import { orgMutation, orgQuery } from "./lib/orgFunctions";
 
@@ -125,12 +126,13 @@ export const sendTestNotification = orgMutation({
   roles: ["ADMIN"],
   handler: async (ctx, args) => {
     const org = await ctx.db.get(args.organizationId);
-    if (!org?.emailNotificationsEnabled || !org.notificationEmail) {
-      throw new ConvexError("Enable email notifications and set a notificationEmail first");
+    const recipient = await alertRecipient(ctx, org);
+    if (!org || !recipient) {
+      throw new ConvexError("Switch on alert emails and save the address of someone in this workspace first");
     }
     await ctx.scheduler.runAfter(0, internal.notifications.sendAlertEmail, {
       organizationId: args.organizationId,
-      recipient: org.notificationEmail,
+      recipient,
       subject: `[${org.name}] Test Alert Notification`,
       body: "This is a test notification from Stockwell.",
     });

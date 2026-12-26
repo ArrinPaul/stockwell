@@ -28,7 +28,7 @@ export const sendAuthEmail = internalAction({
             : "Reset your password";
     const intro =
       args.kind === "verify"
-        ? "Welcome to Stockwell. Confirm your email address to finish creating your account."
+        ? "Welcome to Stockwell. Confirm your email address to finish creating your account. If you did not sign up, do not use this link: ignore this email."
         : args.kind === "finish"
           ? "This address was used to sign up for Stockwell more than once. Choose your password to confirm the address and finish. If this was not you, ignore this email."
         : args.kind === "invite"

@@ -122,7 +122,7 @@ export default defineSchema({
     ),
     createdAt: v.number(),
     updatedAt: v.number(),
-  }),
+  }).index("by_logo", ["logoStorageId"]),
 
   // Suppliers table
   suppliers: defineTable({

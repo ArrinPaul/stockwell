@@ -2,7 +2,8 @@ import { scan } from "./alerts";
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getCurrentUser, requireOrganization } from "./lib/auth";
-import { describeChanges, logAudit } from "./lib/activity";
+import { describeChanges, isMemberEmail, logAudit } from "./lib/activity";
+import { checkArgs } from "./lib/argLimits";
 import { CURRENCIES } from "./lib/currencies";
 import { industryValidator } from "./lib/domain";
 import { isValidEmail, normalizeEmail } from "./lib/password";
@@ -68,6 +69,10 @@ export const updateOrganization = mutation({
   },
   handler: async (ctx, args) => {
     const me = await requireOrganization(ctx, args.id, ["ADMIN"]);
+    checkArgs(args);
+    for (const labels of [args.customDomainConfig?.statusLabels, args.customDomainConfig?.resourceTypeLabels]) {
+      if (labels && Object.keys(labels).length > 50) throw new ConvexError("At most 50 labels");
+    }
     const updates: {
       name?: string;
       industry?: typeof args.industry;
@@ -137,6 +142,7 @@ export const updateOrganization = mutation({
     if (args.notificationEmail !== undefined) {
       const email = normalizeEmail(args.notificationEmail);
       if (email && !isValidEmail(email)) throw new ConvexError("Enter a valid notification email address");
+      if (email && !(await isMemberEmail(ctx, args.id, email))) throw new ConvexError("Alert emails can only go to someone in this workspace. Invite that address first.");
       updates.notificationEmail = email || undefined;
     }
     if (args.emailNotificationsEnabled !== undefined) {

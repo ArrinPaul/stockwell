@@ -1,7 +1,7 @@
 // Internal database operations for the custom auth system. Only convex/authApi.ts
 // calls these (never the client), so none of them trust their arguments for authorization.
 
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
@@ -216,8 +216,11 @@ export const recordLoginSuccess = internalMutation({
 });
 
 export const createSession = internalMutation({
-  args: { userId: v.id("users"), refreshTokenHash: v.string(), userAgent: v.optional(v.string()) },
+  args: { userId: v.id("users"), refreshTokenHash: v.string(), passwordHash: v.string(), userAgent: v.optional(v.string()) },
   handler: async (ctx, args) => {
+    // The password was checked a moment ago, outside this transaction. If it was replaced since, the old one opens nothing.
+    const user = await ctx.db.get(args.userId);
+    if (user?.passwordHash !== args.passwordHash) throw new ConvexError("Invalid email or password.");
     const now = Date.now();
     await ctx.db.insert("authSessions", {
       userId: args.userId,
@@ -335,6 +338,9 @@ export const applyEmailChange = internalMutation({
       .first();
     if (taken && taken._id !== token.userId) return false;
     await logAccount(ctx, token.userId, "CHANGE_EMAIL");
+    const user = await ctx.db.get(token.userId);
+    const org = user?.organizationId ? await ctx.db.get(user.organizationId) : null;
+    if (org?.notificationEmail && org.notificationEmail === user?.email) await ctx.db.patch(org._id, { notificationEmail: newEmail });
     await ctx.db.patch(token.userId, { email: newEmail, emailVerifiedAt: now, updatedAt: now });
     await revokeUserSessions(ctx, token.userId);
     await voidUserTokens(ctx, token.userId);

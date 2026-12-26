@@ -9,6 +9,7 @@ describe("scheduled jobs", () => {
         "cleanup expired auth sessions and tokens",
         "cleanup expired rate limits",
         "delete old error reports",
+        "delete unused uploads",
         "reconcile warehouse capacity",
         "scan expiring allocations",
         "weekly stock digest",

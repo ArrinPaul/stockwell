@@ -38,7 +38,8 @@ function verificationRequired(): boolean {
   return process.env.AUTH_REQUIRE_EMAIL_VERIFICATION !== "false";
 }
 
-async function limit(ctx: ActionCtx, key: string, maxAttempts: number, windowMs: number) {
+async function limit(ctx: ActionCtx, longKey: string, maxAttempts: number, windowMs: number) {
+  const key = longKey.slice(0, 320); // holds what a visitor typed
   const ok = await ctx.runMutation(internal.authInternal.consumeRateLimit, { key, maxAttempts, windowMs });
   if (!ok) throw new ConvexError("Too many attempts. Please wait up to an hour and try again.");
 }
@@ -49,11 +50,12 @@ interface TokenPair {
   expiresIn: number;
 }
 
-async function issueTokens(ctx: ActionCtx, userId: Id<"users">, userAgent?: string): Promise<TokenPair> {
+async function issueTokens(ctx: ActionCtx, userId: Id<"users">, passwordHash: string, userAgent?: string): Promise<TokenPair> {
   const refreshToken = randomToken();
   await ctx.runMutation(internal.authInternal.createSession, {
     userId,
     refreshTokenHash: await sha256Hex(refreshToken),
+    passwordHash,
     userAgent,
   });
   return {
@@ -78,7 +80,8 @@ async function sendLink(
     ttlMs: type === "VERIFY_EMAIL" ? VERIFY_TOKEN_TTL_MS : RESET_TOKEN_TTL_MS,
   });
   const path = type === "VERIFY_EMAIL" ? "verify-email" : "reset-password";
-  await ctx.runAction(internal.authEmail.sendAuthEmail, {
+  // In the background: waiting for the mail service would show who has an account by how long the answer takes
+  await ctx.scheduler.runAfter(0, internal.authEmail.sendAuthEmail, {
     to: email,
     kind,
     link: `${siteUrl()}/${path}?token=${encodeURIComponent(token)}`,
@@ -188,7 +191,7 @@ export const signIn = action({
       throw new ConvexError("EMAIL_NOT_VERIFIED: Verify your email address before signing in.");
     }
     await ctx.runMutation(internal.authInternal.recordLoginSuccess, { userId: user._id });
-    return await issueTokens(ctx, user._id, args.userAgent);
+    return await issueTokens(ctx, user._id, user.passwordHash, args.userAgent);
   },
 });
 
@@ -322,7 +325,7 @@ export const requestEmailChange = action({
         ttlMs: VERIFY_TOKEN_TTL_MS,
         newEmail,
       });
-      await ctx.runAction(internal.authEmail.sendAuthEmail, {
+      await ctx.scheduler.runAfter(0, internal.authEmail.sendAuthEmail, {
         to: newEmail,
         kind: "changeEmail",
         link: `${siteUrl()}/confirm-email-change?token=${encodeURIComponent(token)}`,

@@ -1,5 +1,9 @@
 import { ConvexError, v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
+import { internal } from "./_generated/api";
+import { internalMutation, type QueryCtx } from "./_generated/server";
 import { orgMutation, orgQuery } from "./lib/orgFunctions";
+import { consumeKeyedRateLimit } from "./lib/rateLimit";
 import { logAudit } from "./lib/activity";
 import { isHexColor, LOGO_MAX_BYTES, LOGO_TYPES } from "./lib/branding";
 
@@ -17,11 +21,31 @@ export const getBranding = orgQuery({
   },
 });
 
+const logoOwner = (ctx: QueryCtx, id: Id<"_storage">) =>
+  ctx.db.query("organizations").withIndex("by_logo", (q) => q.eq("logoStorageId", id)).first();
+
 /** Admin only. The file is checked (type, size) when it is attached with setBranding. */
 export const generateLogoUploadUrl = orgMutation({
   args: { organizationId: v.id("organizations") },
   roles: ["ADMIN"],
-  handler: async (ctx) => ctx.storage.generateUploadUrl(),
+  handler: async (ctx) => {
+    const wait = await consumeKeyedRateLimit(ctx, `logo-upload:${ctx.orgId}`, { maxAttempts: 20, windowMs: 60 * 60 * 1000 });
+    if (wait !== null) throw new ConvexError("Too many logo uploads. Please wait up to an hour and try again.");
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+/** Daily: removes uploaded files that no workspace uses as its logo, a day after the upload. Logos are the only files stored. */
+export const deleteUnusedFiles = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<void> => {
+    const page = await ctx.db.system.query("_storage").paginate({ numItems: 200, cursor: args.cursor ?? null });
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    for (const file of page.page) {
+      if (file._creationTime < dayAgo && !(await logoOwner(ctx, file._id))) await ctx.storage.delete(file._id);
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.branding.deleteUnusedFiles, { cursor: page.continueCursor });
+  },
 });
 
 /** Admin only. null clears a setting; leaving it out keeps it. */
@@ -58,7 +82,8 @@ export const setBranding = orgMutation({
         patch.logoStorageId = undefined;
       } else if (args.logoStorageId !== org.logoStorageId) {
         const meta = await ctx.db.system.get(args.logoStorageId);
-        if (!meta) throw new ConvexError("The uploaded file was not found");
+        // A file another workspace uses is not this one's to attach, and so not to delete either
+        if (!meta || (await logoOwner(ctx, args.logoStorageId))) throw new ConvexError("The uploaded file was not found");
         const okType = (LOGO_TYPES as readonly string[]).includes(meta.contentType ?? "");
         if (!okType || meta.size > LOGO_MAX_BYTES) {
           // Returned, not thrown: a throw would roll back this delete and keep the rejected file.

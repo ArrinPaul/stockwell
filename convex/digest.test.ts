@@ -29,10 +29,17 @@ async function setup(flags: { digest?: boolean; email?: boolean; address?: boole
     ctx.db.patch(a.orgId, {
       weeklyDigestEnabled: flags.digest,
       emailNotificationsEnabled: flags.email,
-      notificationEmail: flags.address === false ? undefined : "boss@example.com",
+      notificationEmail: flags.address === false ? undefined : "manager@a.test",
     })
   );
   return w;
+}
+
+async function sendAll(t: Awaited<ReturnType<typeof seedWorld>>["t"]) {
+  vi.useFakeTimers();
+  await t.mutation(internal.digest.sendWeeklyDigests, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  vi.useRealTimers();
 }
 
 async function queued(t: Awaited<ReturnType<typeof seedWorld>>["t"]) {
@@ -42,28 +49,25 @@ async function queued(t: Awaited<ReturnType<typeof seedWorld>>["t"]) {
 
 describe("sendWeeklyDigests", () => {
   it("mails an organization that opted in and has something to report", async () => {
-    vi.useFakeTimers();
     const { t } = await setup({ digest: true, email: true });
-    await t.mutation(internal.digest.sendWeeklyDigests, {});
+    await sendAll(t);
     const jobs = await queued(t);
     expect(jobs).toHaveLength(1);
-    expect(jobs[0].args[0]).toMatchObject({ recipient: "boss@example.com", subject: expect.stringContaining("weekly stock summary") });
-    await t.finishAllScheduledFunctions(vi.runAllTimers);
-    vi.useRealTimers();
+    expect(jobs[0].args[0]).toMatchObject({ recipient: "manager@a.test", subject: expect.stringContaining("weekly stock summary") });
   });
 
   it("skips organizations that did not opt in, have email off, or have no address", async () => {
     for (const flags of [{ digest: false, email: true }, { digest: true, email: false }, { digest: true, email: true, address: false }, {}]) {
       const { t } = await setup(flags);
-      await t.mutation(internal.digest.sendWeeklyDigests, {});
+      await sendAll(t);
       expect(await queued(t), JSON.stringify(flags)).toHaveLength(0);
     }
   });
 
   it("sends nothing when there is nothing to report", async () => {
     const { t, a } = await seedWorld();
-    await t.run((ctx) => ctx.db.patch(a.orgId, { weeklyDigestEnabled: true, emailNotificationsEnabled: true, notificationEmail: "boss@example.com" }));
-    await t.mutation(internal.digest.sendWeeklyDigests, {});
+    await t.run((ctx) => ctx.db.patch(a.orgId, { weeklyDigestEnabled: true, emailNotificationsEnabled: true, notificationEmail: "manager@a.test" }));
+    await sendAll(t);
     expect(await queued(t)).toHaveLength(0);
   });
 });

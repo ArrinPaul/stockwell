@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { alertRule, defaultMinimum } from "./lib/activity";
+import { alertRule, defaultMinimum, alertRecipient } from "./lib/activity";
 import { daysLeft, todayIn } from "./lib/expiry";
 
 const ORGS_PER_PAGE = 20;
@@ -73,20 +73,23 @@ export const sendWeeklyDigests = internalMutation({
   args: { cursor: v.optional(v.string()) },
   handler: async (ctx, args): Promise<void> => {
     const page = await ctx.db.query("organizations").paginate({ numItems: ORGS_PER_PAGE, cursor: args.cursor ?? null });
-    const now = Date.now();
+    // One job each, so a workspace that is too large to read cannot stop the others
     for (const org of page.page) {
-      if (!org.weeklyDigestEnabled || !org.emailNotificationsEnabled || !org.notificationEmail) continue;
-      const mail = buildDigest(await factsFor(ctx, org, now));
-      if (!mail) continue;
-      await ctx.scheduler.runAfter(0, internal.notifications.sendAlertEmail, {
-        organizationId: org._id,
-        recipient: org.notificationEmail,
-        subject: mail.subject,
-        body: mail.body,
-      });
+      if (org.weeklyDigestEnabled) await ctx.scheduler.runAfter(0, internal.digest.sendDigest, { organizationId: org._id });
     }
     if (!page.isDone) {
       await ctx.scheduler.runAfter(0, internal.digest.sendWeeklyDigests, { cursor: page.continueCursor });
     }
+  },
+});
+
+export const sendDigest = internalMutation({
+  args: { organizationId: v.id("organizations") },
+  handler: async (ctx, args): Promise<void> => {
+    const org = await ctx.db.get(args.organizationId);
+    const recipient = await alertRecipient(ctx, org);
+    if (!org?.weeklyDigestEnabled || !recipient) return;
+    const mail = buildDigest(await factsFor(ctx, org, Date.now()));
+    if (mail) await ctx.scheduler.runAfter(0, internal.notifications.sendAlertEmail, { organizationId: org._id, recipient, ...mail });
   },
 });
