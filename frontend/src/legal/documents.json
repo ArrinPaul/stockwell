@@ -372,7 +372,7 @@
           "h": "Return and deletion",
           "ul": [
             "An admin can export the workspace at any time. The export leaves out secrets: API keys, webhooks and pending invites.",
-            "When an admin deletes the workspace, its records, team accounts and logo are deleted from the live database straight away. This cannot be undone.",
+            "When an admin deletes the workspace, its records, its logo and that admin's account are deleted from the live database straight away. This cannot be undone. Other team members keep their own account, with an empty workspace, until they ask for it to be deleted.",
             "Copies in backups are removed within [backup retention period] and are not used for anything else in that time.",
             "We keep data longer only where the law requires it, and tell the Customer when that applies."
           ]

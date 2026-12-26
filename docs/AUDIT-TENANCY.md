@@ -124,10 +124,7 @@ Generated as Phase 0.3 baseline prior to Phase 1 (Tenancy Guard Layer).
 - `saveMyDashboardLayout` (`mutation`): `requireOrganization`
 
 ### `governance.ts`
-- `softDeleteItem` (`mutation`): `requireOrgDoc`
-- `restoreItem` (`mutation`): `requireOrgDoc`
 - `exportOrganizationData` (`query`): `requireOrganization`
-- `purgeOrgExpiredRecords` (`mutation`): `requireOrganization`
 - `gdprDeleteOrganization` (`mutation`): `requireOrganization`
 
 ### `http.ts`
