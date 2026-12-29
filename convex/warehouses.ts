@@ -3,7 +3,7 @@ import { internalMutation } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
-import { isAmount } from "./lib/amount";
+import { isAmount, tidy } from "./lib/amount";
 import { MANAGE_ROLES } from "./lib/auth";
 import { orgMutation, orgQuery } from "./lib/orgFunctions";
 import { warehouseInUse } from "./lib/openReferences";
@@ -229,7 +229,7 @@ async function reconcileSingleWarehouse(
     .query("allocations")
     .withIndex("by_warehouse", (q) => q.eq("warehouseId", warehouse._id))
     .collect();
-  const actualUsed = allocations.reduce((sum, a) => sum + a.allocatedQuantity, 0);
+  const actualUsed = tidy(allocations.reduce((sum, a) => sum + a.allocatedQuantity, 0));
   const corrected = actualUsed !== warehouse.usedCapacity;
   if (corrected) {
     await ctx.db.patch(warehouse._id, {
@@ -269,33 +269,31 @@ export const reconcileOrgCapacity = orgMutation({
     for (const wh of warehouses) {
       results.push(await reconcileSingleWarehouse(ctx, wh, now, ctx.user._id));
     }
-    if (results.some((r) => r.corrected)) {
-    }
     return results;
   },
 });
 
 /** Scheduled internal job to reconcile warehouse usedCapacity across all organizations. */
-// Ten warehouses per run, then the job schedules itself for the next ten. One run over every warehouse of every
-// organization would stop working once the table is large (a mutation may read about 16,000 documents).
+// A page of warehouses per run, then the job schedules itself for the next page.
 const RECONCILE_BATCH = 10;
 
 export const reconcileWarehouseCapacity = internalMutation({
   args: { cursor: v.optional(v.string()) },
-  handler: async (ctx, args): Promise<{ checked: number; corrected: number }> => {
+  handler: async (ctx, args): Promise<{ checked: number }> => {
     const page = await ctx.db.query("warehouses").paginate({ numItems: RECONCILE_BATCH, cursor: args.cursor ?? null });
-    const warehouses = page.page;
-    const now = Date.now();
-    let corrected = 0;
-    for (const wh of warehouses) {
-      const res = await reconcileSingleWarehouse(ctx, wh, now);
-      if (res.corrected) {
-        corrected++;
-      }
-    }
+    // One job each: a warehouse with more stock records than one run can read must not stop everybody else's check
+    for (const wh of page.page) await ctx.scheduler.runAfter(0, internal.warehouses.reconcileOneWarehouse, { id: wh._id });
     if (!page.isDone) {
       await ctx.scheduler.runAfter(0, internal.warehouses.reconcileWarehouseCapacity, { cursor: page.continueCursor });
     }
-    return { checked: warehouses.length, corrected };
+    return { checked: page.page.length };
+  },
+});
+
+export const reconcileOneWarehouse = internalMutation({
+  args: { id: v.id("warehouses") },
+  handler: async (ctx, args): Promise<void> => {
+    const warehouse = await ctx.db.get(args.id);
+    if (warehouse) await reconcileSingleWarehouse(ctx, warehouse, Date.now());
   },
 });

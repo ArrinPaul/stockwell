@@ -35,6 +35,14 @@ describe("custom field rules", () => {
     await expectConvexError(coded("Four", "X1"), /must be unique/);
   });
 
+  it("takes a name in Hindi, and the word constructor", async () => {
+    const { t, a } = await seedWorld();
+    const make = (name: string) => a.as.ADMIN.mutation(api.customFields.createCustomField, { organizationId: a.orgId, ...base, name, fieldType: "text" });
+    const ids = [await make("वज़न"), await make("रंग"), await make("constructor")];
+    expect(await t.run(async (ctx) => Promise.all(ids.map(async (id) => (await ctx.db.get(id))?.key)))).toEqual(["field", "field_2", "field_3"]);
+    await a.as.ADMIN.mutation(api.items.createItem, { organizationId: a.orgId, name: "Plain", quantity: 1, customFields: { field: "5 kg" } });
+  });
+
   it("refuses a day that does not exist", async () => {
     const { a } = await seedWorld();
     await a.as.ADMIN.mutation(api.customFields.createCustomField, { organizationId: a.orgId, ...base, name: "Checked", fieldType: "date" });

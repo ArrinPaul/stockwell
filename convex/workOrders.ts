@@ -281,8 +281,9 @@ export const completeWorkOrder = orgMutation({
     let lotId: Id<"lots"> | undefined;
     if (lotNumber) {
       if (lotNumber.length > 80) throw new ConvexError("Lot number must be at most 80 characters");
-      const sameLot = await ctx.db.query("lots").withIndex("by_org_lot", (q) => q.eq("organizationId", wo.organizationId).eq("lotNumber", lotNumber)).first();
-      if (sameLot) throw new ConvexError(`Lot ${lotNumber} already exists`);
+      // Without capitals, as in lots.ts: "LOT-1" and "lot-1" would make a recall unclear
+      const lots = await ctx.db.query("lots").withIndex("by_organization", (q) => q.eq("organizationId", wo.organizationId)).collect();
+      if (lots.some((l) => l.lotNumber.toLowerCase() === lotNumber.toLowerCase())) throw new ConvexError(`Lot ${lotNumber} already exists`);
       lotId = await ctx.db.insert("lots", {
         organizationId: wo.organizationId, itemId: wo.outputItemId, warehouseId: wo.warehouseId, binId: args.binId, lotNumber,
         quantity: producedQty, expiresAt: args.expiresAt, status: "ACTIVE", createdAt: now, updatedAt: now,
