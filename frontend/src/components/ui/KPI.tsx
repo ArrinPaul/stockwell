@@ -22,7 +22,7 @@ export function KPI({
           {value}
         </p>
         {meta && (
-          <p className={`text-xs mt-1 truncate ${metaTone ? "font-medium" : ""}`} style={{ color: metaTone ? `var(--status-${metaTone}-text)` : "var(--text-secondary)" }}>{meta}</p>
+          <p className={`text-xs mt-1 ${metaTone ? "font-medium" : ""}`} style={{ color: metaTone ? `var(--status-${metaTone}-text)` : "var(--text-secondary)" }}>{meta}</p>
         )}
       </div>
     </div>

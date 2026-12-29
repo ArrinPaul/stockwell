@@ -8,18 +8,18 @@ describe("notifications: email delivery & org settings", () => {
 
     await expectConvexError(
       a.as.ADMIN.mutation(api.notifications.sendTestNotification, { organizationId: a.orgId }),
-      /Enable email notifications/
+      /Switch on alert emails/
     );
 
     await a.as.ADMIN.mutation(api.organizations.updateOrganization, {
       id: a.orgId,
       emailNotificationsEnabled: true,
-      notificationEmail: "ops@example.com",
+      notificationEmail: "manager@a.test",
     });
 
     const res = await t.action(internal.notifications.sendAlertEmail, {
       organizationId: a.orgId,
-      recipient: "ops@example.com",
+      recipient: "manager@a.test",
       subject: "Low Stock Alert",
       body: "Item is low on stock.",
     });
@@ -30,7 +30,7 @@ describe("notifications: email delivery & org settings", () => {
     });
     expect(deliveries).toHaveLength(1);
     expect(deliveries[0].status).toBe("SKIPPED");
-    expect(deliveries[0].recipient).toBe("ops@example.com");
+    expect(deliveries[0].recipient).toBe("manager@a.test");
 
     // Opt-out blocks test notification
     await a.as.ADMIN.mutation(api.organizations.updateOrganization, {
@@ -39,14 +39,14 @@ describe("notifications: email delivery & org settings", () => {
     });
     await expectConvexError(
       a.as.ADMIN.mutation(api.notifications.sendTestNotification, { organizationId: a.orgId }),
-      /Enable email notifications/
+      /Switch on alert emails/
     );
 
     // Delivery status FAILED & SENT are recorded and queryable
     await t.mutation(internal.notifications.recordNotificationDelivery, {
       organizationId: a.orgId,
       channel: "email",
-      recipient: "ops@example.com",
+      recipient: "manager@a.test",
       subject: "Retry Alert",
       status: "FAILED",
       error: "HTTP 502",

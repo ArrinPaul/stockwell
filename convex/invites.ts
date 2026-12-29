@@ -7,9 +7,9 @@
 import { ConvexError, v } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
 import { orgMutation, orgQuery } from "./lib/orgFunctions";
 import { logAudit } from "./lib/activity";
+import { requireUserId } from "./lib/auth";
 import { isValidEmail, normalizeEmail, randomToken, sha256Hex } from "./lib/password";
 
 const HOUR = 60 * 60 * 1000;
@@ -19,17 +19,11 @@ function siteUrl(): string {
   return (process.env.SITE_URL || "http://localhost:5173").replace(/\/$/, "");
 }
 
-async function currentUserId(ctx: { auth: { getUserIdentity: () => Promise<{ subject: string } | null> } }): Promise<Id<"users">> {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError("Not authenticated. Please sign in again.");
-  return identity.subject as Id<"users">;
-}
-
 /** Admin: email an invitation. Inviting the same address again replaces the earlier link. */
 export const sendInvite = action({
   args: { organizationId: v.id("organizations"), email: v.string(), role: roleValidator },
   handler: async (ctx, args) => {
-    const userId = await currentUserId(ctx);
+    const userId = await requireUserId(ctx);
     const admin = await ctx.runQuery(internal.invitesInternal.getAdminContext, { userId, organizationId: args.organizationId });
     if (!admin) throw new ConvexError("Only an administrator of this organization can invite people.");
 
@@ -74,7 +68,7 @@ export const previewInvite = action({
 export const acceptInvite = action({
   args: { token: v.string() },
   handler: async (ctx, args) => {
-    const userId = await currentUserId(ctx);
+    const userId = await requireUserId(ctx);
     const allowed = await ctx.runMutation(internal.authInternal.consumeRateLimit, { key: `invite-accept:${userId}`, maxAttempts: 20, windowMs: HOUR });
     if (!allowed) throw new ConvexError("Too many attempts. Please wait up to an hour and try again.");
     await ctx.runMutation(internal.invitesInternal.applyInvite, { userId, tokenHash: await sha256Hex(args.token) });

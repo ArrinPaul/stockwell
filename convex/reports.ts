@@ -235,7 +235,7 @@ export const getResourceUsageReport = orgQuery({
         
         // Calculate consumption from allocations
         let totalConsumed = 0;
-        const consumptionByItem: Record<string, { itemName: string; consumed: number; allocations: number }> = {};
+        const consumptionByItem = new Map<string, { itemName: string; consumed: number; allocations: number }>(); // by id: two items may share a name
         
         for (const allocation of allocations) {
           const targetId = allocation.itemId;
@@ -244,12 +244,10 @@ export const getResourceUsageReport = orgQuery({
             const consumed = requiredQuantity * allocation.allocatedQuantity;
             totalConsumed += consumed;
             
-            const itemName = itemNames.get(targetId) ?? "Unknown";
-            if (!consumptionByItem[itemName]) {
-              consumptionByItem[itemName] = { itemName, consumed: 0, allocations: 0 };
-            }
-            consumptionByItem[itemName].consumed += consumed;
-            consumptionByItem[itemName].allocations += 1;
+            const row = consumptionByItem.get(targetId) ?? { itemName: itemNames.get(targetId) ?? "Unknown", consumed: 0, allocations: 0 };
+            row.consumed += consumed;
+            row.allocations += 1;
+            consumptionByItem.set(targetId, row);
           }
         }
         
@@ -283,7 +281,7 @@ export const getResourceUsageReport = orgQuery({
               : resource.stockQuantity === 0 
                 ? "depleted" 
                 : "healthy",
-          consumptionByItem: Object.values(consumptionByItem),
+          consumptionByItem: [...consumptionByItem.values()],
         };
       })
     );

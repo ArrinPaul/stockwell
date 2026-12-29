@@ -7,6 +7,7 @@
 //  - Verification / reset tokens: random, single-use, expiring, stored only as a SHA-256 hash.
 //  - Responses for unknown emails are generic so the API does not reveal who has an account.
 
+import { requireUserId } from "./lib/auth";
 import { TERMS_VERSION } from "./lib/legal";
 import { ConvexError, v } from "convex/values";
 import { action } from "./_generated/server";
@@ -24,7 +25,7 @@ import {
   verifyPassword,
 } from "./lib/password";
 import { ACCESS_TOKEN_TTL_SECONDS, signAccessToken } from "./lib/jwt";
-import { LOCKOUT_MS, MAX_FAILED_LOGINS, RESET_TOKEN_TTL_MS, VERIFY_TOKEN_TTL_MS } from "./authInternal";
+import { LOCKOUT_MS, MAX_FAILED_LOGINS, VERIFY_TOKEN_TTL_MS } from "./authInternal";
 
 const HOUR = 60 * 60 * 1000;
 const INVALID_LOGIN = "Invalid email or password.";
@@ -38,7 +39,8 @@ function verificationRequired(): boolean {
   return process.env.AUTH_REQUIRE_EMAIL_VERIFICATION !== "false";
 }
 
-async function limit(ctx: ActionCtx, key: string, maxAttempts: number, windowMs: number) {
+async function limit(ctx: ActionCtx, longKey: string, maxAttempts: number, windowMs: number) {
+  const key = longKey.slice(0, 320); // holds what a visitor typed
   const ok = await ctx.runMutation(internal.authInternal.consumeRateLimit, { key, maxAttempts, windowMs });
   if (!ok) throw new ConvexError("Too many attempts. Please wait up to an hour and try again.");
 }
@@ -49,11 +51,12 @@ interface TokenPair {
   expiresIn: number;
 }
 
-async function issueTokens(ctx: ActionCtx, userId: Id<"users">, userAgent?: string): Promise<TokenPair> {
+async function issueTokens(ctx: ActionCtx, userId: Id<"users">, passwordHash: string, userAgent?: string): Promise<TokenPair> {
   const refreshToken = randomToken();
   await ctx.runMutation(internal.authInternal.createSession, {
     userId,
     refreshTokenHash: await sha256Hex(refreshToken),
+    passwordHash,
     userAgent,
   });
   return {
@@ -63,26 +66,12 @@ async function issueTokens(ctx: ActionCtx, userId: Id<"users">, userAgent?: stri
   };
 }
 
-async function sendLink(
-  ctx: ActionCtx,
-  userId: Id<"users">,
-  email: string,
-  type: "VERIFY_EMAIL" | "RESET_PASSWORD",
-  kind: "verify" | "reset" | "finish" = type === "VERIFY_EMAIL" ? "verify" : "reset"
-) {
-  const token = randomToken();
-  await ctx.runMutation(internal.authInternal.storeToken, {
-    userId,
-    type,
-    tokenHash: await sha256Hex(token),
-    ttlMs: type === "VERIFY_EMAIL" ? VERIFY_TOKEN_TTL_MS : RESET_TOKEN_TTL_MS,
-  });
-  const path = type === "VERIFY_EMAIL" ? "verify-email" : "reset-password";
-  await ctx.runAction(internal.authEmail.sendAuthEmail, {
-    to: email,
-    kind,
-    link: `${siteUrl()}/${path}?token=${encodeURIComponent(token)}`,
-  });
+/**
+ * Everything that differs between a known and an unknown address happens in the background, so how long the answer takes
+ * does not show who has an account.
+ */
+async function mailLink(ctx: ActionCtx, email: string, why: "signUp" | "signUpAgain" | "resend" | "reset") {
+  await ctx.scheduler.runAfter(0, internal.authEmail.mailLink, { email, why });
 }
 
 export const signUp = action({
@@ -115,15 +104,11 @@ export const signUp = action({
       // Already registered. Do not reveal it. If the account was never verified, two people may have typed
       // this address and we cannot tell which one owns the mailbox. So no password typed so far counts: the
       // earlier links stop working and whoever opens the mailbox chooses one.
-      const existing = await ctx.runQuery(internal.authInternal.findUserByEmail, { email });
-      if (existing && !existing.emailVerifiedAt) {
-        await ctx.runMutation(internal.authInternal.forgetUnprovenPassword, { userId: existing._id });
-        await sendLink(ctx, existing._id, email, "RESET_PASSWORD", "finish");
-      }
+      await mailLink(ctx, email, "signUpAgain");
       return { status: "verification_sent" as const };
     }
     if (verified) return { status: "ready" as const };
-    await sendLink(ctx, userId, email, "VERIFY_EMAIL");
+    await mailLink(ctx, email, "signUp");
     return { status: "verification_sent" as const };
   },
 });
@@ -148,11 +133,7 @@ export const resendVerification = action({
   handler: async (ctx, args) => {
     const email = normalizeEmail(args.email);
     await limit(ctx, `resend:${email}`, 5, HOUR);
-    const user = await ctx.runQuery(internal.authInternal.findUserByEmail, { email });
-    if (user && !user.emailVerifiedAt) {
-      if (user.passwordHash) await sendLink(ctx, user._id, email, "VERIFY_EMAIL");
-      else await sendLink(ctx, user._id, email, "RESET_PASSWORD", "finish");
-    }
+    await mailLink(ctx, email, "resend");
     return { ok: true as const };
   },
 });
@@ -188,7 +169,7 @@ export const signIn = action({
       throw new ConvexError("EMAIL_NOT_VERIFIED: Verify your email address before signing in.");
     }
     await ctx.runMutation(internal.authInternal.recordLoginSuccess, { userId: user._id });
-    return await issueTokens(ctx, user._id, args.userAgent);
+    return await issueTokens(ctx, user._id, user.passwordHash, args.userAgent);
   },
 });
 
@@ -225,8 +206,7 @@ export const requestPasswordReset = action({
   handler: async (ctx, args) => {
     const email = normalizeEmail(args.email);
     await limit(ctx, `reset:${email}`, 5, HOUR);
-    const user = await ctx.runQuery(internal.authInternal.findUserByEmail, { email });
-    if (user) await sendLink(ctx, user._id, email, "RESET_PASSWORD");
+    await mailLink(ctx, email, "reset");
     return { ok: true as const };
   },
 });
@@ -249,12 +229,6 @@ export const resetPassword = action({
     return { ok: true as const };
   },
 });
-
-async function requireUserId(ctx: ActionCtx): Promise<Id<"users">> {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError("Not authenticated. Please sign in again.");
-  return identity.subject as Id<"users">;
-}
 
 /** Active sessions of the signed-in user. `current` marks the one that owns the given refresh token. */
 export interface SessionInfo {
@@ -322,7 +296,7 @@ export const requestEmailChange = action({
         ttlMs: VERIFY_TOKEN_TTL_MS,
         newEmail,
       });
-      await ctx.runAction(internal.authEmail.sendAuthEmail, {
+      await ctx.scheduler.runAfter(0, internal.authEmail.sendAuthEmail, {
         to: newEmail,
         kind: "changeEmail",
         link: `${siteUrl()}/confirm-email-change?token=${encodeURIComponent(token)}`,
@@ -344,11 +318,9 @@ export const confirmEmailChange = action({
 export const changePassword = action({
   args: { currentPassword: v.string(), newPassword: v.string() },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError("Not authenticated. Please sign in again.");
+    const userId = await requireUserId(ctx);
     const policy = passwordPolicyError(args.newPassword);
     if (policy) throw new ConvexError(policy);
-    const userId = identity.subject as Id<"users">;
     await limit(ctx, `change:${userId}`, 10, HOUR);
     const user = await ctx.runQuery(internal.authInternal.getUserById, { userId });
     if (!user || !user.passwordHash || !(await verifyPassword(args.currentPassword, user.passwordHash))) {

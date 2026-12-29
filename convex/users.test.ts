@@ -61,8 +61,10 @@ describe("users.deleteUser", () => {
       await ctx.db.insert("authSessions", { userId: a.userIds.OPERATOR, refreshTokenHash: "r1", createdAt: now, expiresAt: now + 1e9 });
       await ctx.db.insert("warehousePermissions", { organizationId: a.orgId, userId: a.userIds.OPERATOR, warehouseId: wh, canRead: true, canWrite: true, createdAt: now, updatedAt: now });
     });
+    await t.run(async (ctx) => ctx.db.patch(a.orgId, { notificationEmail: (await ctx.db.get(a.userIds.OPERATOR))!.email }));
     await a.as.ADMIN.mutation(api.users.deleteUser, { userId: a.userIds.OPERATOR });
     await t.run(async (ctx) => {
+      expect((await ctx.db.get(a.orgId))!.notificationEmail).toBeUndefined(); // Settings shows nobody gets the alerts now
       const u = await ctx.db.get(a.userIds.OPERATOR);
       expect(u).not.toBeNull();
       expect(u!.organizationId).not.toBe(a.orgId);

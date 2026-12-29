@@ -41,7 +41,7 @@ export default function ItemDetailPage() {
         return (
             <div className="text-center py-20">
                 <BookOpen size={40} className="mx-auto mb-3" style={{ color: "var(--text-muted)" }} />
-                <p className="font-medium" style={{ color: "var(--text-muted)" }}>{domain.terms.item} not found</p>
+                <p className="font-medium" style={{ color: "var(--text-muted)" }}>{t("common.whatNotFound", { what: domain.terms.item })}</p>
                 <button onClick={() => navigate("/items")} className="text-sm hover:underline mt-2" style={{ color: "var(--brand-600)" }}>
                     {t("allocationDetail.backTo")} {domain.terms.items}
                 </button>
@@ -60,7 +60,7 @@ export default function ItemDetailPage() {
         <div className="space-y-5">
             <PageHeader
                 title={item.name}
-                description={`${domain.terms.item} details, linked ${domain.terms.resources.toLowerCase()}, and allocation history.`}
+                description={t("itemDetail.description", { item: domain.terms.item, resources: domain.terms.resources.toLowerCase() })}
                 backTo={{ label: t("common.backTo", { what: domain.terms.items.toLowerCase() }), to: "/items" }}
                 actions={
                     <>

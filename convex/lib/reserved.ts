@@ -2,19 +2,20 @@ import { ConvexError } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 
-/** Units of an item in a warehouse promised to orders that are reserved or picked. */
+/** Units of an item in a warehouse promised to orders that are reserved or picked. `counts` can leave out lines by the lot they ask for. */
 export async function getReservedQuantity(
   ctx: QueryCtx,
   organizationId: Id<"organizations">,
   itemId: Id<"items">,
   warehouseId: Id<"warehouses">,
-  excludeOrderId?: Id<"salesOrders">
+  excludeOrderId?: Id<"salesOrders">,
+  counts: (lotId?: Id<"lots">) => boolean = () => true
 ) {
   const lines = await ctx.db
     .query("salesOrderLines")
     .withIndex("by_held", (q) => q.eq("itemId", itemId).eq("warehouseId", warehouseId).eq("held", true))
     .collect();
-  return lines.reduce((sum, l) => (l.organizationId === organizationId && l.salesOrderId !== excludeOrderId ? sum + l.quantity : sum), 0);
+  return lines.reduce((sum, l) => (l.organizationId === organizationId && l.salesOrderId !== excludeOrderId && counts(l.lotId) ? sum + l.quantity : sum), 0);
 }
 
 /** Refuses to take stock out of a warehouse when open orders count on it. */

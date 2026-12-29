@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { expectConvexError, insertItem, insertWarehouse, seedWorld } from "./test.setup";
 
@@ -117,8 +117,10 @@ describe("stockMovements ledger & conservation", () => {
     );
 
     // Internal cron reconcile repairs it
-    const cronRes = await t.mutation(internal.warehouses.reconcileWarehouseCapacity, {});
-    expect(cronRes.corrected).toBe(1);
+    vi.useFakeTimers();
+    await t.mutation(internal.warehouses.reconcileWarehouseCapacity, {});
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    vi.useRealTimers();
 
     const whAfter = await a.as.OPERATOR.query(api.warehouses.getWarehouse, { id: warehouseId });
     expect(whAfter.usedCapacity).toBe(75);

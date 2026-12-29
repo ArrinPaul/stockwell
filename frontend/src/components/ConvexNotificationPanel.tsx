@@ -157,8 +157,8 @@ export default function ConvexNotificationPanel() {
         <Bell size={18} aria-hidden="true" />
         {displayCount > 0 && (
           <span
-            className="absolute -top-0.5 -right-0.5 text-white text-[10px] font-mono rounded-full h-4 min-w-[16px] px-1 flex items-center justify-center font-semibold"
-            style={{ background: "var(--status-danger-text)" }}
+            className="absolute -top-0.5 -right-0.5 text-[10px] font-mono rounded-full h-4 min-w-[16px] px-1 flex items-center justify-center font-semibold"
+            style={{ background: "var(--status-danger-text)", color: "var(--surface)" }}
           >
             {displayCount > 9 ? "9+" : displayCount}
           </span>

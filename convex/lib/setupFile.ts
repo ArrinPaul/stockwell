@@ -119,7 +119,7 @@ export function parseSetup(raw: string, knownWidgetTypes: readonly string[]): Pa
       if (!isObject(f)) return fail(`customFields[${i}] must be an object`);
       onlyKeys(f, ["name", "key", "fieldType", "options"], `customFields[${i}]`);
       const key = text(f.key, `customFields[${i}].key`, 80);
-      if (!/^[a-z0-9][a-z0-9_]*$/.test(key)) fail(`customFields[${i}].key must be lowercase letters, numbers and underscores`);
+      if (!/^[a-z0-9][a-z0-9_]*$/.test(key) || key in {}) fail(`customFields[${i}].key must be lowercase letters, numbers and underscores`);
       const fieldType = f.fieldType;
       if (typeof fieldType !== "string" || !(FIELD_TYPES as readonly string[]).includes(fieldType)) fail(`customFields[${i}].fieldType is not supported`);
       const out: TemplateField = { name: text(f.name, `customFields[${i}].name`, 80), key, fieldType: fieldType as TemplateField["fieldType"] };

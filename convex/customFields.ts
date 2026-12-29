@@ -295,8 +295,14 @@ export function patternProblem(pattern: string): string | null {
   }
   const noEscapes = pattern.replace(/\\./g, "x"); // so \( \+ and similar are not read as syntax
   if (/\\[1-9]|\\k</.test(pattern)) return "Back-references are not allowed in patterns";
-  if (/\([^()]*[+*{][^()]*\)\s*[+*{]/.test(noEscapes)) return "Pattern is too complex: a repeated group cannot contain a repeat";
-  if (/\([^()]*\|[^()]*\)\s*[+*{]/.test(noEscapes)) return "Pattern is too complex: a repeated group cannot contain alternatives";
+  // Innermost groups first; a group that holds a repeat or a choice still counts as one for the group around it
+  let rest = noEscapes.replace(/\[[^\]]*\]/g, "x"); // inside [ ] these signs are plain characters
+  for (let group = /\(([^()]*)\)(\s*[+*{])?/.exec(rest); group; group = /\(([^()]*)\)(\s*[+*{])?/.exec(rest)) {
+    const [whole, inside, repeated] = group;
+    if (repeated && /[+*{]/.test(inside)) return "Pattern is too complex: a repeated group cannot contain a repeat";
+    if (repeated && inside.includes("|")) return "Pattern is too complex: a repeated group cannot contain alternatives";
+    rest = rest.replace(whole, `${/[+*{]/.test(inside) ? "x+" : ""}${inside.includes("|") ? "x|x" : "x"}${repeated ?? ""}`);
+  }
   return null;
 }
 
@@ -368,8 +374,10 @@ export const createCustomField = orgMutation({
     if (!name || name.length > 80) {
       throw new ConvexError("Field name must be 1–80 characters");
     }
-    let key = normalizeKey(args.key || name);
-    if (!key) throw new ConvexError("Field key must contain letters or numbers");
+    // A name without Latin letters (Hindi, for example) gives no key, and "constructor" is a word JavaScript itself uses
+    const wanted = normalizeKey(args.key || name);
+    const usable = wanted !== "" && !(wanted in {});
+    let key = usable ? wanted : "field";
 
     const withKey = async (k: string) =>
       (
@@ -379,12 +387,12 @@ export const createCustomField = orgMutation({
           .collect()
       ).find((d) => (d.entityType ?? "item") === entityType);
     let same = await withKey(key);
-    if (same && !same.archived) {
+    if (usable && same && !same.archived) {
       throw new ConvexError(`A custom field with key "${key}" already exists for ${entityType}`);
     }
     // A removed field of the same kind comes back with its values; one of another kind keeps its key, because
     // its old values are still on the records, and the new field gets the next free one.
-    if (same && same.fieldType !== args.fieldType) {
+    if (same && (!usable || same.fieldType !== args.fieldType)) {
       const base = key;
       for (let n = 2; same; n++) {
         key = `${base}_${n}`;

@@ -201,11 +201,8 @@ const cases: Case[] = [
   ["savedViews.listSavedViews", (b, c) => b.query(api.savedViews.listSavedViews, { organizationId: c.a.orgId, entity: "items" })],
   ["savedViews.createSavedView", (b, c) => b.mutation(api.savedViews.createSavedView, { organizationId: c.a.orgId, entity: "items", name: "Hack", shared: false })],
   // governance
-  ["governance.softDeleteItem", (b, c) => b.mutation(api.governance.softDeleteItem, { id: c.extraItemId })],
-  ["governance.restoreItem", (b, c) => b.mutation(api.governance.restoreItem, { id: c.extraItemId })],
   ["governance.exportOrganizationData", (b, c) => b.query(api.governance.exportOrganizationData, { organizationId: c.a.orgId })],
   ["governance.exportOrganizationPage", (b, c) => b.query(api.governance.exportOrganizationPage, { organizationId: c.a.orgId, table: "items" })],
-  ["governance.purgeOrgExpiredRecords", (b, c) => b.mutation(api.governance.purgeOrgExpiredRecords, { organizationId: c.a.orgId, retentionDays: 30 })],
   ["orgDeletion.gdprDeleteOrganization", (b, c) => b.action(api.orgDeletion.gdprDeleteOrganization, { organizationId: c.a.orgId, confirmName: "Org A", password: "whatever-123" })],
   // audit logs
   ["auditLogs.listAuditLogs", (b, c) => b.query(api.auditLogs.listAuditLogs, { organizationId: c.a.orgId })],

@@ -174,17 +174,32 @@ export async function checkResourceAlert(ctx: MutationCtx, resourceId: Id<"resou
 }
 
 /**
+ * Where a workspace's alert and summary emails go, or null when they are off. Only to someone in the workspace: a free
+ * address could be used to mail strangers, and a person who left must not keep getting stock news.
+ */
+export async function alertRecipient(ctx: QueryCtx, org: Doc<"organizations"> | null): Promise<string | null> {
+  if (!org?.emailNotificationsEnabled || !org.notificationEmail) return null;
+  return (await isMemberEmail(ctx, org._id, org.notificationEmail)) ? org.notificationEmail : null;
+}
+
+export async function isMemberEmail(ctx: QueryCtx, organizationId: Id<"organizations">, email: string): Promise<boolean> {
+  const user = await ctx.db.query("users").withIndex("by_email", (q) => q.eq("email", email)).first();
+  return user?.organizationId === organizationId;
+}
+
+/**
  * Writes an alert and, when the organization turned on email notifications and gave an address, queues an email
  * about it. Every alert goes through here so none can be raised without the email going out.
  */
 export async function raiseAlert(ctx: MutationCtx, alert: WithoutSystemFields<Doc<"alerts">>): Promise<Id<"alerts">> {
   const id = await ctx.db.insert("alerts", alert);
   const org = await ctx.db.get(alert.organizationId);
-  if (org?.emailNotificationsEnabled && org.notificationEmail) {
+  const recipient = await alertRecipient(ctx, org);
+  if (org && recipient) {
     await ctx.scheduler.runAfter(0, internal.notifications.sendAlertEmail, {
       organizationId: alert.organizationId,
       alertId: id,
-      recipient: org.notificationEmail,
+      recipient,
       subject: `[${org.name}] ${alert.title}`,
       body: alert.message,
     });

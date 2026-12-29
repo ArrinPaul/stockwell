@@ -9,8 +9,8 @@ describe("organization settings validation", () => {
       a.as.ADMIN.mutation(api.organizations.updateOrganization, { id: a.orgId, notificationEmail: "not-an-email" }),
       /valid notification email/
     );
-    await a.as.ADMIN.mutation(api.organizations.updateOrganization, { id: a.orgId, notificationEmail: "  Ops@Farm.Test " });
-    expect((await t.run(async (ctx) => ctx.db.get(a.orgId)))?.notificationEmail).toBe("ops@farm.test");
+    await a.as.ADMIN.mutation(api.organizations.updateOrganization, { id: a.orgId, notificationEmail: "  Manager@A.Test " });
+    expect((await t.run(async (ctx) => ctx.db.get(a.orgId)))?.notificationEmail).toBe("manager@a.test");
     // Clearing it stays possible.
     await a.as.ADMIN.mutation(api.organizations.updateOrganization, { id: a.orgId, notificationEmail: "" });
     expect((await t.run(async (ctx) => ctx.db.get(a.orgId)))?.notificationEmail).toBeUndefined();

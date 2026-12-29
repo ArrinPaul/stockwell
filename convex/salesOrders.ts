@@ -233,27 +233,22 @@ export const reserveSalesOrder = orgMutation({
           throw new ConvexError(`The bin chosen for a line holds only ${inBin} of the ${line.quantity} asked for. Choose another bin, or none.`);
         }
       }
-      const alreadyReserved = await getReservedQuantity(
-        ctx,
-        order.organizationId,
-        line.itemId,
-        line.warehouseId,
-        order._id
-      );
-      const sameOrder = claimed
-        .filter(
-          (c) =>
-            c.itemId === line.itemId &&
-            c.warehouseId === line.warehouseId &&
-            (!c.lotId || !line.lotId || c.lotId === line.lotId)
-        )
-        .reduce((sum, c) => sum + c.quantity, 0);
-      const available = allocated - alreadyReserved - sameOrder;
+      const free = async (stock: number, counts: (lotId?: Id<"lots">) => boolean) =>
+        stock -
+        (await getReservedQuantity(ctx, order.organizationId, line.itemId, line.warehouseId, order._id, counts)) -
+        claimed
+          .filter((c) => c.itemId === line.itemId && c.warehouseId === line.warehouseId && counts(c.lotId))
+          .reduce((sum, c) => sum + c.quantity, 0);
+      // Orders waiting for a held or recalled lot do not use up the stock that can be shipped.
+      const anyLot = line.lotId ? await shippableAllocations(ctx, line.warehouseId, line.itemId, undefined) : shippable;
+      const lots = new Set(anyLot.map((a) => a.lotId));
+      let available = await free(anyLot.reduce((sum, a) => sum + a.allocatedQuantity, 0), (lotId) => !lotId || lots.has(lotId));
+      if (line.lotId) available = Math.min(available, await free(allocated, (lotId) => lotId === line.lotId));
       claimed.push(line);
       if (available < line.quantity) {
         const item = await ctx.db.get(line.itemId);
         throw new ConvexError(
-          `Insufficient available stock for ${item?.name ?? "item"}. Available: ${available}, Requested: ${line.quantity}`
+          `Insufficient available stock for ${item?.name ?? "item"}. Available: ${Math.max(0, available)}, Requested: ${line.quantity}`
         );
       }
     }

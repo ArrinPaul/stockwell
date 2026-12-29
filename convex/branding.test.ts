@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { api } from "./_generated/api";
+import { describe, expect, it, vi } from "vitest";
+import { api, internal } from "./_generated/api";
 import { BRAND_BACKGROUNDS, buttonShade, contrastRatio, isHexColor, mix, readableOn, shadeFor } from "./lib/branding";
 import { expectConvexError, seedWorld } from "./test.setup";
 
@@ -93,4 +93,21 @@ describe("branding settings", () => {
     await expectConvexError(b.as.ADMIN.mutation(api.branding.setBranding, { organizationId: a.orgId, brandColor: "#000000" }), /./);
     await expectConvexError(b.as.OPERATOR.query(api.branding.getBranding, { organizationId: a.orgId }), /./);
   });
+});
+
+it("a file another workspace uses cannot be attached or deleted, and unused uploads go after a day", async () => {
+  const { t, a, b } = await seedWorld();
+  const file = () => t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(20)], { type: "image/png" })));
+  const theirs = await file();
+  await b.as.ADMIN.mutation(api.branding.setBranding, { organizationId: b.orgId, logoStorageId: theirs });
+  await expectConvexError(a.as.ADMIN.mutation(api.branding.setBranding, { organizationId: a.orgId, logoStorageId: theirs }), /not found/);
+
+  const unused = await file();
+  await t.mutation(internal.branding.deleteUnusedFiles, {});
+  expect(await t.run((ctx) => ctx.storage.getUrl(unused))).not.toBeNull(); // just uploaded: somebody may be about to save it
+  vi.useFakeTimers({ now: Date.now() + 25 * 60 * 60 * 1000 });
+  await t.mutation(internal.branding.deleteUnusedFiles, {});
+  vi.useRealTimers();
+  expect(await t.run((ctx) => ctx.storage.getUrl(unused))).toBeNull();
+  expect(await t.run((ctx) => ctx.storage.getUrl(theirs))).not.toBeNull();
 });

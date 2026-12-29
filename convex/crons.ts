@@ -10,5 +10,6 @@ crons.weekly("weekly stock digest", { dayOfWeek: "monday", hourUTC: 3, minuteUTC
 crons.interval("reconcile warehouse capacity", { hours: 24 }, internal.warehouses.reconcileWarehouseCapacity, {});
 
 crons.interval("cleanup expired auth sessions and tokens", { hours: 6 }, internal.authInternal.cleanupAuthRecords);
+crons.interval("delete unused uploads", { hours: 1 }, internal.branding.deleteUnusedFiles, {});
 
 export default crons;

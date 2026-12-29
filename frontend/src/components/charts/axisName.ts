@@ -4,4 +4,4 @@ export function axisName(name: string): string {
 }
 
 /** The name axis of every bar chart: slanted, so that no name is left out or runs into the next one on a phone. */
-export const nameAxis = { tick: { fontSize: 11 }, tickFormatter: axisName, interval: "equidistantPreserveStart", angle: -30, textAnchor: "end", height: 52 } as const;
+export const nameAxis = { tick: { fontSize: 11 }, tickFormatter: axisName, interval: "equidistantPreserveStart", angle: -60, minTickGap: 0, textAnchor: "end", height: 76 } as const;

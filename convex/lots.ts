@@ -298,7 +298,8 @@ export const recallLookup = orgQuery({
         );
         // A recall must not look complete when part of it is out of this person's sight, so say how much is.
         return {
-          lot: placeHidden ? { ...lot, warehouseId: undefined, binId: undefined } : lot,
+          // Enough to act on the recall, without what another warehouse wrote about it
+          lot: placeHidden ? { ...lot, warehouseId: undefined, binId: undefined, notes: undefined, customFields: undefined } : lot,
           itemName: item?.name ?? "Unknown",
           locations,
           inTransit,
