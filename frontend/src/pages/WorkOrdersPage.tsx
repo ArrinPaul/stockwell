@@ -231,7 +231,7 @@ export default function WorkOrdersPage() {
             onChange={(e) => setBomItemId(e.target.value)}
             className="input text-xs w-64"
           >
-            <option value="">{t("team.select")} {domain.terms.item.toLowerCase()} to inspect BOM...</option>
+            <option value="">{t("workOrders.selectToInspect", { item: domain.terms.item.toLowerCase() })}</option>
             {items.map((c) => (
               <option key={c._id} value={c._id}>{c.name}</option>
             ))}
@@ -241,7 +241,7 @@ export default function WorkOrdersPage() {
         {bomItemId && bom !== undefined && (
           bom.components.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)]">
-              {t("workOrders.no")} {domain.terms.resources.toLowerCase()} linked in the BOM for this {domain.terms.item.toLowerCase()}. Link components from the {domain.terms.items} page.
+              {t("workOrders.emptyBom", { resources: domain.terms.resources.toLowerCase(), item: domain.terms.item.toLowerCase(), items: domain.terms.items })}
             </p>
           ) : (
             <div className="space-y-3">

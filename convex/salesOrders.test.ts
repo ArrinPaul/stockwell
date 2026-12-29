@@ -71,4 +71,34 @@ describe("salesOrders lifecycle, reservations, pick list, and ledger conservatio
     });
     expect(movements.reduce((s, m) => s + m.delta, 0)).toBe(item.quantity);
   });
+
+  it("counts reservations per lot, and one for a recalled lot takes nothing from the others", async () => {
+    const { a, t } = await seedWorld();
+    const warehouseId = await insertWarehouse(t, a.orgId, { totalCapacity: 500 });
+    const itemId = await a.as.MANAGER.mutation(api.items.createItem, { organizationId: a.orgId, name: "Seed", quantity: 100, sku: "SEED", status: "READY" });
+    const [lotA, lotB] = await t.run(async (ctx) => {
+      const now = Date.now();
+      const lot = (lotNumber: string) => ctx.db.insert("lots", { organizationId: a.orgId, itemId, lotNumber, quantity: 10, status: "ACTIVE", createdAt: now, updatedAt: now });
+      const ids = [await lot("A"), await lot("B")];
+      for (const lotId of ids) {
+        await ctx.db.insert("allocations", { organizationId: a.orgId, itemId, warehouseId, lotId, allocatedQuantity: 10, createdAt: now, createdBy: a.userIds.MANAGER });
+      }
+      return ids;
+    });
+    let n = 0;
+    const reserve = async (quantity: number, lotId?: typeof lotA) => {
+      const id = await a.as.OPERATOR.mutation(api.salesOrders.createSalesOrder, {
+        organizationId: a.orgId, orderNumber: `SO-${++n}`, customerName: "Acme", lines: [{ itemId, warehouseId, lotId, quantity }],
+      });
+      await a.as.OPERATOR.mutation(api.salesOrders.reserveSalesOrder, { id });
+    };
+    await reserve(8, lotA);
+    await expectConvexError(reserve(3, lotA), /Available: 2,/);
+    await reserve(6, lotB); // was refused: the 8 of lot A counted against lot B
+    await expectConvexError(reserve(7), /Available: 6,/);
+    await reserve(5); // any lot
+    await expectConvexError(reserve(2, lotB), /Available: 1,/); // lot B has 4 left, but the order for any lot needs 3 of them
+    await t.run(async (ctx) => ctx.db.patch(lotA, { status: "RECALLED" }));
+    await expectConvexError(reserve(1), /Available: 0,/); // lot B: 10, promised 6 + 5
+  });
 });

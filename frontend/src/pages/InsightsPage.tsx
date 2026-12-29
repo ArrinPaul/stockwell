@@ -238,7 +238,7 @@ export default function InsightsPage() {
             <>
               {/* Summary cards */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <StatCard label={t("heatmap.avgUtilization")} value={`${warehouseOpt.summary.avgUtilization}%`}
+                <StatCard label={t("heatmap.avgUtilization")} value={`${Math.round(warehouseOpt.summary.avgUtilization)}%`}
                   color={warehouseOpt.summary.avgUtilization > 80 ? "text-[var(--status-warning-text)]" : "text-[var(--status-success-text)]"} />
                 <StatCard label={t("aiInsights.overloaded")} value={warehouseOpt.summary.overloadedCount}
                   color={warehouseOpt.summary.overloadedCount > 0 ? "text-[var(--status-danger-text)]" : "text-[var(--status-success-text)]"} />

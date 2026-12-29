@@ -222,7 +222,7 @@ export default function LotsPage() {
             </h2>
           </div>
           <span className="text-xs text-[var(--text-muted)]">
-            {t("lots.traceAffected")} {domain.terms.warehouses.toLowerCase()}, bins, and {domain.terms.allocations.toLowerCase()}
+            {t("lots.traceAffected", { warehouses: domain.terms.warehouses.toLowerCase(), allocations: domain.terms.allocations.toLowerCase() })}
           </span>
         </div>
 

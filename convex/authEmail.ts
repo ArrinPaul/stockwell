@@ -4,8 +4,32 @@
 // deployment to print the link in the Convex logs instead.
 
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
+import { RESET_TOKEN_TTL_MS, VERIFY_TOKEN_TTL_MS } from "./authInternal";
 import { escapeHtml } from "./lib/escapeHtml";
+import { randomToken, sha256Hex } from "./lib/password";
+
+/** Looks the address up and emails the link it should get, if any. Run in the background by convex/authApi.ts. */
+export const mailLink = internalAction({
+  args: { email: v.string(), why: v.union(v.literal("signUp"), v.literal("signUpAgain"), v.literal("resend"), v.literal("reset")) },
+  handler: async (ctx, { email, why }): Promise<void> => {
+    const user = await ctx.runQuery(internal.authInternal.findUserByEmail, { email });
+    if (!user || (why !== "reset" && user.emailVerifiedAt)) return;
+    if (why === "signUpAgain") await ctx.runMutation(internal.authInternal.forgetUnprovenPassword, { userId: user._id });
+    const kind = why === "reset" ? "reset" : why === "signUpAgain" || !user.passwordHash ? "finish" : "verify";
+    const token = randomToken();
+    await ctx.runMutation(internal.authInternal.storeToken, {
+      userId: user._id,
+      type: kind === "verify" ? "VERIFY_EMAIL" : "RESET_PASSWORD",
+      tokenHash: await sha256Hex(token),
+      ttlMs: kind === "verify" ? VERIFY_TOKEN_TTL_MS : RESET_TOKEN_TTL_MS,
+    });
+    const site = (process.env.SITE_URL || "http://localhost:5173").replace(/\/$/, "");
+    const link = `${site}/${kind === "verify" ? "verify-email" : "reset-password"}?token=${encodeURIComponent(token)}`;
+    await ctx.runAction(internal.authEmail.sendAuthEmail, { to: email, kind, link });
+  },
+});
 
 export const sendAuthEmail = internalAction({
   args: {

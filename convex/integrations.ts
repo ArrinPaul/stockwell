@@ -357,7 +357,7 @@ export const dispatchWebhookEvent = internalAction({
         .then((res) => {
           if (res.status >= 300) console.error(`[webhook] ${withoutSecrets(hook.url)} answered ${res.status} for ${args.event}`);
         })
-        .catch((err) => console.error(`[webhook] delivery to ${withoutSecrets(hook.url)} failed for ${args.event}:`, err instanceof Error ? err.message : err));
+        .catch((err) => console.error(`[webhook] delivery to ${withoutSecrets(hook.url)} failed for ${args.event}:`, err instanceof Error ? err.name : "unknown error"));
     }));
   },
 });

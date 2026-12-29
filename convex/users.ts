@@ -103,6 +103,9 @@ export const deleteUser = orgMutation({
       updatedAt: Date.now(),
     });
     await revokeUserSessions(ctx, args.userId);
+    // Cleared, so Settings shows that nobody gets the alert emails now
+    const org = await ctx.db.get(ctx.orgId);
+    if (org?.notificationEmail === target.email) await ctx.db.patch(org._id, { notificationEmail: undefined });
     const ended = await endIntegrationsOf(ctx, args.userId);
     await logAudit(ctx, {
       action: "DELETE_USER", entityType: "user", entityId: args.userId,

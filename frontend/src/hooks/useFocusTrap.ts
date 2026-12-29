@@ -43,6 +43,14 @@ export function useFocusTrap(open: boolean, containerRef: RefObject<HTMLElement 
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       if (previouslyFocused && document.contains(previouslyFocused)) previouslyFocused.focus();
+      // The button may belong to the row that was just deleted: stay in the page instead of going back to its top.
+      // shortcut: waits a fixed second, so a slower delete still loses focus; watch the row itself if that matters.
+      setTimeout(() => {
+        const main = document.getElementById("main-content");
+        if (!main || document.activeElement !== document.body) return;
+        main.tabIndex = -1;
+        main.focus({ preventScroll: true });
+      }, 1000);
     };
   }, [open, containerRef]);
 }

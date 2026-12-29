@@ -271,8 +271,8 @@ export const hi: DeepStrings<Messages> = {
     severity_critical: "गंभीर",
     severity_warning: "चेतावनी",
     severity_info: "सूचना",
-    fullBays_one: "{{count}} पूरी भरी · कुल {{pct}}%",
-    fullBays_other: "{{count}} पूरी भरी · कुल {{pct}}%",
+    fullBays_one: "{{count}} गंभीर · कुल {{pct}}%",
+    fullBays_other: "{{count}} गंभीर · कुल {{pct}}%",
     widgetColour: "विजेट का रंग",
     colourDefault: "डिफ़ॉल्ट",
     colours: { green: "हरा", red: "लाल", blue: "नीला", amber: "सुनहरा", purple: "बैंगनी", grey: "स्लेटी" },
@@ -473,6 +473,7 @@ export const hi: DeepStrings<Messages> = {
     close_modal: "डायलॉग या मेनू बंद करें",
   },
   common: {
+    whatNotFound: "{{what}} नहीं मिला",
     deleteNamed: "\"{{name}}\" हटाएँ? इसके बाद कुछ सेकंड तक आप इसे वापस ला सकते हैं।",
     undo: {
       deleting_one: "{{count}} प्रविष्टि हटाई जा रही है",
@@ -765,6 +766,7 @@ export const hi: DeepStrings<Messages> = {
     selectAtLeastOne: "कम से कम एक {{item}} या {{resource}} चुनें",
   },
   itemDetail: {
+    description: "{{item}} का विवरण, जुड़ी {{resources}} और आवंटन का इतिहास",
     allocationRecords: "आवंटन रिकॉर्ड",
     allocate: "आवंटित करें",
     activity: "गतिविधि",
@@ -785,6 +787,8 @@ export const hi: DeepStrings<Messages> = {
     variants: "वेरिएंट",
   },
   workOrders: {
+    emptyBom: "इस {{item}} के BOM में कोई {{resources}} नहीं जुड़ी है। {{items}} पेज से घटक जोड़ें।",
+    selectToInspect: "BOM देखने के लिए {{item}} चुनें",
     search: "कार्य आदेश संख्या, {{item}} या {{warehouse}} खोजें",
     completedNumber: "कार्य आदेश {{number}} पूरा हुआ",
     startedNumber: "कार्य आदेश {{number}} शुरू हुआ",
@@ -948,7 +952,7 @@ export const hi: DeepStrings<Messages> = {
     quantityMustBe0Or: "मात्रा 0 या अधिक होनी चाहिए",
     created: "लॉट {{number}} बनाया गया",
     statusUpdated: "लॉट की स्थिति {{status}} में अपडेट की गई",
-    traceAffected: "प्रभावित को ट्रेस करें",
+    traceAffected: "प्रभावित {{warehouses}}, बिन और {{allocations}} खोजें",
     noLotsMatched: "कोई लॉट मेल नहीं खाया",
     qty: "मात्रा:",
     serials2: "सीरियल:",
@@ -1102,7 +1106,7 @@ export const hi: DeepStrings<Messages> = {
     filterBySeverity: "गंभीरता से फ़िल्टर करें",
     loadingInsights: "अंतर्दृष्टि लोड हो रही है...",
     analyzingWarehouseData: "गोदाम डेटा का विश्लेषण हो रहा है...",
-    overloaded: "अत्यधिक भरा",
+    overloaded: "गंभीर",
     underutilized: "कम उपयोग",
     totalRemaining: "कुल शेष",
     forecastingResourceUsage: "संसाधन उपयोग का पूर्वानुमान हो रहा है...",

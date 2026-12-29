@@ -32,7 +32,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 /** Emails leave in the background, so that the answer takes the same time for every address. */
-const mailed = () => new Promise((done) => setTimeout(done, 25));
+const mailed = () => new Promise((done) => setTimeout(done, 150));
 
 function tokenFromLink(link: string) {
   return new URL(link).searchParams.get("token")!;
@@ -140,6 +140,7 @@ describe("sign-up and email verification", () => {
     await mailed();
     const first = tokenFromLink(links[0]);
     await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email: "nina@farm.test", password: PASSWORD, name: "Nina" });
+    await mailed();
     await expectConvexError(t.action(api.authApi.verifyEmail, { token: first }), /invalid or has expired/);
   });
 
@@ -166,10 +167,10 @@ describe("sign-up and email verification", () => {
   it("rejects an expired verification link", async () => {
     const t = newTest();
     await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email: "nina@farm.test", password: PASSWORD, name: "Nina" });
+    await mailed();
     await t.run(async (ctx) => {
       for (const row of await ctx.db.query("authTokens").collect()) await ctx.db.patch(row._id, { expiresAt: Date.now() - 1 });
     });
-    await mailed();
     await expectConvexError(t.action(api.authApi.verifyEmail, { token: tokenFromLink(links[0]) }), /invalid or has expired/);
   });
 
@@ -442,6 +443,21 @@ describe("account sessions", () => {
     const target = await t.run(async (ctx) => (await ctx.db.query("authSessions").collect()).find((s) => !s.revokedAt)!);
     await expectConvexError(nina.action(api.authApi.revokeSessionById, { sessionId: target._id }), /Session not found/);
     await t.action(api.authApi.refresh, { refreshToken: laptop.refreshToken });
+  });
+
+  it("refuses a token from before the sign-out in every action, so it cannot plant an invitation", async () => {
+    const t = newTest();
+    const { me } = await twoSessions(t);
+    await me.action(api.authApi.signOutEverywhere, {});
+    const user = (await t.run(async (ctx) => ctx.db.query("users").collect()))[0];
+    const old = t.withIdentity({ subject: user._id, signedAt: Date.now() - 60_000 });
+    const refused = /sign in again/;
+    await expectConvexError(old.action(api.invites.sendInvite, { organizationId: user.organizationId!, email: "x@evil.test", role: "ADMIN" }), refused);
+    await expectConvexError(old.action(api.invites.acceptInvite, { token: "x" }), refused);
+    await expectConvexError(old.action(api.authApi.changePassword, { currentPassword: PASSWORD, newPassword: "Another-pass-55" }), refused);
+    await expectConvexError(old.action(api.authApi.requestEmailChange, { newEmail: "x@evil.test", password: PASSWORD }), refused);
+    await expectConvexError(old.action(api.orgDeletion.gdprDeleteOrganization, { organizationId: user.organizationId!, confirmName: "x", password: PASSWORD }), refused);
+    expect(await t.run(async (ctx) => ctx.db.query("orgInvites").collect())).toHaveLength(0);
   });
 
   it("signs out everywhere", async () => {

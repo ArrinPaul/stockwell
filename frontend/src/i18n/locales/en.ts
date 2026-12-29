@@ -267,8 +267,8 @@ export const en = {
     severity_critical: "Critical",
     severity_warning: "Warning",
     severity_info: "Note",
-    fullBays_one: "{{count}} at capacity · {{pct}}% overall",
-    fullBays_other: "{{count}} at capacity · {{pct}}% overall",
+    fullBays_one: "{{count}} critical · {{pct}}% overall",
+    fullBays_other: "{{count}} critical · {{pct}}% overall",
     widgetColour: "Widget colour",
     colourDefault: "Default",
     colours: { green: "Green", red: "Red", blue: "Blue", amber: "Amber", purple: "Purple", grey: "Grey" },
@@ -469,6 +469,7 @@ export const en = {
     close_modal: "Close a dialog or menu",
   },
   common: {
+    whatNotFound: "{{what}} not found",
     deleteNamed: "Delete \"{{name}}\"? You can undo this for a few seconds afterwards.",
     undo: {
       deleting_one: "Deleting {{count}} entry",
@@ -761,6 +762,7 @@ export const en = {
     selectAtLeastOne: "Select at least one {{item}} or {{resource}}",
   },
   itemDetail: {
+    description: "{{item}} details, linked {{resources}} and allocation history",
     allocationRecords: "Allocation records",
     allocate: "Allocate",
     activity: "Activity",
@@ -781,6 +783,8 @@ export const en = {
     variants: "Variants",
   },
   workOrders: {
+    emptyBom: "No {{resources}} linked in the BOM of this {{item}}. Link components from the {{items}} page.",
+    selectToInspect: "Select {{item}} to inspect its BOM",
     search: "Search work order number, {{item}} or {{warehouse}}",
     completedNumber: "Work order {{number}} completed",
     startedNumber: "Work order {{number}} started",
@@ -944,7 +948,7 @@ export const en = {
     quantityMustBe0Or: "Quantity must be 0 or greater",
     created: "Lot {{number}} created",
     statusUpdated: "Lot status updated to {{status}}",
-    traceAffected: "Trace affected",
+    traceAffected: "Trace affected {{warehouses}}, bins and {{allocations}}",
     noLotsMatched: "No lots matched",
     qty: "Qty:",
     serials2: "Serials:",
@@ -1098,7 +1102,7 @@ export const en = {
     filterBySeverity: "Filter by severity",
     loadingInsights: "Loading insights...",
     analyzingWarehouseData: "Analyzing warehouse data...",
-    overloaded: "Overloaded",
+    overloaded: "Critical",
     underutilized: "Underutilized",
     totalRemaining: "Total remaining",
     forecastingResourceUsage: "Forecasting resource usage...",

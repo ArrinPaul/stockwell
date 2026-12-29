@@ -35,14 +35,14 @@ export const generateLogoUploadUrl = orgMutation({
   },
 });
 
-/** Daily: removes uploaded files that no workspace uses as its logo, a day after the upload. Logos are the only files stored. */
+/** Hourly: removes uploaded files that no workspace uses as its logo, an hour after the upload. Logos are the only files stored. */
 export const deleteUnusedFiles = internalMutation({
   args: { cursor: v.optional(v.string()) },
   handler: async (ctx, args): Promise<void> => {
     const page = await ctx.db.system.query("_storage").paginate({ numItems: 200, cursor: args.cursor ?? null });
-    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const hourAgo = Date.now() - 60 * 60 * 1000;
     for (const file of page.page) {
-      if (file._creationTime < dayAgo && !(await logoOwner(ctx, file._id))) await ctx.storage.delete(file._id);
+      if (file._creationTime < hourAgo && !(await logoOwner(ctx, file._id))) await ctx.storage.delete(file._id);
     }
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.branding.deleteUnusedFiles, { cursor: page.continueCursor });
   },

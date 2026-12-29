@@ -8,7 +8,8 @@
 
 import { ConvexError } from "convex/values";
 import type { UserIdentity } from "convex/server";
-import type { QueryCtx, MutationCtx } from "../_generated/server";
+import { internal } from "../_generated/api";
+import type { ActionCtx, QueryCtx, MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 
 export type Role = "ADMIN" | "MANAGER" | "OPERATOR";
@@ -50,6 +51,11 @@ export async function requireUser(ctx: Ctx): Promise<Doc<"users">> {
   }
   if (!stillSignedIn(user, identity)) throw new ConvexError("Not authenticated. Please sign in again.");
   return user;
+}
+
+/** For actions, which cannot read the database: the same check as requireUser, so a token that was signed out is refused. */
+export async function requireUserId(ctx: ActionCtx): Promise<Id<"users">> {
+  return await ctx.runQuery(internal.authInternal.signedInUserId, {});
 }
 
 /** Signed-in member of `organizationId`, optionally with one of `roles`. */

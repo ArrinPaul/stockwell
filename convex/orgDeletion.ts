@@ -7,6 +7,7 @@
 import { ConvexError, v } from "convex/values";
 import { action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { requireUserId } from "./lib/auth";
 import { ORG_TABLES } from "./lib/orgData";
 import { verifyPassword } from "./lib/password";
 import { createPersonalOrganization, revokeUserSessions } from "./authInternal";
@@ -73,9 +74,7 @@ export const deleteBatch = internalMutation({
 export const gdprDeleteOrganization = action({
   args: { organizationId: v.id("organizations"), confirmName: v.string(), password: v.string() },
   handler: async (ctx, args): Promise<{ deletedOrganizationId: typeof args.organizationId }> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError("Not authenticated. Please sign in again.");
-    const userId = identity.subject as never;
+    const userId = await requireUserId(ctx);
     const info = await ctx.runQuery(internal.orgDeletion.getDeletionContext, { userId, organizationId: args.organizationId });
     if (!info) throw new ConvexError("Permission denied");
     if (info.lockedUntil && info.lockedUntil > Date.now()) {

@@ -249,7 +249,7 @@ export default function Pagination({
                     ...(isActive
                       ? {
                           background: "var(--accent)",
-                          color: "white",
+                          color: "var(--on-accent)",
                           zIndex: 10,
                         }
                       : {

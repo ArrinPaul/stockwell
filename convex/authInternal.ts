@@ -7,6 +7,7 @@ import { internal } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { logAudit } from "./lib/activity";
+import { requireUser } from "./lib/auth";
 import { consumeKeyedRateLimit } from "./lib/rateLimit";
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -63,6 +64,11 @@ export const findUserByEmail = internalQuery({
       .withIndex("by_email", (q) => q.eq("email", args.email))
       .first();
   },
+});
+
+export const signedInUserId = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<Id<"users">> => (await requireUser(ctx))._id,
 });
 
 export const getUserById = internalQuery({
