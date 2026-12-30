@@ -174,7 +174,7 @@ export default function CustomFieldsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              <label className="field-label">
                 {t("customFieldsPage.fieldName")}
               </label>
               <input id="cf-field-1"
@@ -183,18 +183,18 @@ export default function CustomFieldsPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t("customFieldsPage.eGCertificationId")}
-                className="input text-xs"
+                className="input"
               />
             </div>
 
             <div>
-              <label htmlFor="cf-field-2" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              <label htmlFor="cf-field-2" className="field-label">
                 {t("customFieldsPage.fieldType")}
               </label>
               <select id="cf-field-2"
                 value={fieldType}
                 onChange={(e) => setFieldType(e.target.value as CustomFieldType)}
-                className="input text-xs"
+                className="input"
               >
                 {FIELD_TYPES.map((t) => (
                   <option key={t.value} value={t.value}>
@@ -206,7 +206,7 @@ export default function CustomFieldsPage() {
 
             {(fieldType === "select" || fieldType === "multiselect") && (
               <div className="sm:col-span-2">
-                <label htmlFor="cf-field-3" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                <label htmlFor="cf-field-3" className="field-label">
                   {t("customFieldsPage.optionsCommaSeparated")}
                 </label>
                 <input id="cf-field-3"
@@ -215,14 +215,14 @@ export default function CustomFieldsPage() {
                   value={optionsStr}
                   onChange={(e) => setOptionsStr(e.target.value)}
                   placeholder={t("customFieldsPage.gradeAGradeBGrade")}
-                  className="input text-xs"
+                  className="input"
                 />
               </div>
             )}
 
             {fieldType === "reference" && (
               <div>
-                <label htmlFor="cf-field-4" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                <label htmlFor="cf-field-4" className="field-label">
                   {t("customFieldsPage.targetEntity")}
                 </label>
                 <select id="cf-field-4"
@@ -230,7 +230,7 @@ export default function CustomFieldsPage() {
                   onChange={(e) =>
                     setReferenceEntityType(e.target.value as "item" | "warehouse" | "supplier" | "lot")
                   }
-                  className="input text-xs"
+                  className="input"
                 >
                   <option value="item">{t("customFieldsPage.item")}</option>
                   <option value="warehouse">{t("allocationDetail.warehouse")}</option>
@@ -242,7 +242,7 @@ export default function CustomFieldsPage() {
 
             {selectedEntity === "item" && (
               <div>
-                <label htmlFor="cf-field-5" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                <label htmlFor="cf-field-5" className="field-label">
                   {t("customFieldsPage.itemCategoryOptional")}
                 </label>
                 <input id="cf-field-5"
@@ -250,13 +250,13 @@ export default function CustomFieldsPage() {
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   placeholder={t("customFieldsPage.allCategories")}
-                  className="input text-xs"
+                  className="input"
                 />
               </div>
             )}
 
             <div>
-              <label htmlFor="cf-field-6" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              <label htmlFor="cf-field-6" className="field-label">
                 {t("customFieldsPage.minValueOrLength")}
               </label>
               <input id="cf-field-6"
@@ -264,12 +264,12 @@ export default function CustomFieldsPage() {
                 step="any"
                 value={minStr}
                 onChange={(e) => setMinStr(e.target.value)}
-                className="input text-xs tabular-nums"
+                className="input tabular-nums"
               />
             </div>
 
             <div>
-              <label htmlFor="cf-field-7" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              <label htmlFor="cf-field-7" className="field-label">
                 {t("customFieldsPage.maxValueOrLength")}
               </label>
               <input id="cf-field-7"
@@ -277,13 +277,13 @@ export default function CustomFieldsPage() {
                 step="any"
                 value={maxStr}
                 onChange={(e) => setMaxStr(e.target.value)}
-                className="input text-xs tabular-nums"
+                className="input tabular-nums"
               />
             </div>
 
             {(fieldType === "text" || fieldType === "longtext") && (
               <div>
-                <label htmlFor="cf-field-8" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                <label htmlFor="cf-field-8" className="field-label">
                   {t("customFieldsPage.regexPattern")}
                 </label>
                 <input id="cf-field-8"
@@ -291,7 +291,7 @@ export default function CustomFieldsPage() {
                   value={pattern}
                   onChange={(e) => setPattern(e.target.value)}
                   placeholder="e.g. ^[A-Z]{2}-[0-9]+$"
-                  className="input text-xs font-mono"
+                  className="input font-mono"
                 />
               </div>
             )}

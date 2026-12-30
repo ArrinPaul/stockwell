@@ -402,7 +402,7 @@ export default function CycleCountsPage() {
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor={`${uid}-wh`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-wh`} className="field-label">
                 {domain.terms.warehouse} *
               </label>
               <select
@@ -417,7 +417,7 @@ export default function CycleCountsPage() {
               </select>
             </div>
             <div>
-              <label htmlFor={`${uid}-notes`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-notes`} className="field-label">
                 {t("cycleCounts.notes")}
               </label>
               <input
@@ -507,7 +507,7 @@ export default function CycleCountsPage() {
                             [line._id]: { ...draft, counted: e.target.value },
                           }))
                         }
-                        className="input text-xs"
+                        className="input"
                         placeholder={t("cycleCounts.countedQty")}
                       />
                       <input
@@ -520,7 +520,7 @@ export default function CycleCountsPage() {
                             [line._id]: { ...draft, reason: e.target.value },
                           }))
                         }
-                        className="input text-xs"
+                        className="input"
                         placeholder={t("cycleCounts.reasonOptional")}
                       />
                     </div>

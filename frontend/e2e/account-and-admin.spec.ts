@@ -12,7 +12,8 @@ test.describe("Account settings and admin flows (live account)", () => {
   });
 
   test("account page lists this device and the security forms", async ({ page }) => {
-    await page.getByRole("link", { name: "Account settings" }).click();
+    await page.getByRole("button", { name: /^Account menu/ }).click();
+    await page.getByRole("menuitem", { name: "Account settings" }).click();
     await expect(page).toHaveURL(/\/account$/);
     await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Email address" })).toBeVisible();
@@ -45,10 +46,12 @@ test.describe("Account settings and admin flows (live account)", () => {
   });
 
   test("language switch translates the app and survives a reload", async ({ page }) => {
-    await page.getByRole("button", { name: "Language" }).click();
+    await page.getByRole("button", { name: /^Account menu/ }).click();
+    await page.getByRole("menuitem", { name: "हिन्दी" }).click();
     await expect(page.getByRole("link", { name: "डैशबोर्ड" }).first()).toBeVisible();
     await page.reload();
     await expect(page.getByRole("link", { name: "डैशबोर्ड" }).first()).toBeVisible();
-    await page.getByRole("button", { name: "भाषा" }).click(); // restore English
+    await page.getByRole("button", { name: /का खाता मेनू$/ }).click();
+    await page.getByRole("menuitem", { name: "English" }).click(); // restore English
   });
 });

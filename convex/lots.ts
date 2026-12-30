@@ -57,13 +57,30 @@ export const listByExpiry = orgQuery({
     ]);
     const lots = allLots
       .slice(0, EXPIRY_READ_LIMIT)
-      .filter((l) => l.status !== "EXPIRED" && l.quantity > 0 && (!l.warehouseId || ctx.canAccessWarehouse(l.warehouseId, "read")));
+      .filter((l) => l.status !== "EXPIRED" && l.quantity > 0);
+    const canSee = (id?: Id<"warehouses">) => !id || ctx.canAccessWarehouse(id, "read");
     const loose = allocations
       .slice(0, EXPIRY_READ_LIMIT)
       .filter((a) => !a.lotId && a.itemId && a.expiresAt !== undefined && ctx.canAccessWarehouse(a.warehouseId, "read"));
 
+    // A lot is listed where it really is: one row per warehouse it was put away in, and one for what is not put away.
+    const placed = new Map<string, Map<Id<"warehouses">, number>>();
+    for (const a of allocations.slice(0, EXPIRY_READ_LIMIT)) {
+      if (!a.lotId) continue;
+      const at = placed.get(a.lotId) ?? new Map<Id<"warehouses">, number>();
+      at.set(a.warehouseId, (at.get(a.warehouseId) ?? 0) + a.allocatedQuantity);
+      placed.set(a.lotId, at);
+    }
     const dated = [
-      ...lots.map((l) => ({ key: l._id as string, lotNumber: l.lotNumber, itemId: l.itemId, warehouseId: l.warehouseId, quantity: l.quantity, expiresAt: l.expiresAt, status: l.status })),
+      ...lots.flatMap((l) => {
+        const at = [...(placed.get(l._id) ?? [])];
+        const rest = l.quantity - at.reduce((n, [, quantity]) => n + quantity, 0);
+        const row = { lotNumber: l.lotNumber, itemId: l.itemId, expiresAt: l.expiresAt, status: l.status };
+        return [
+          ...at.filter(([id]) => canSee(id)).map(([id, quantity]) => ({ ...row, key: `${l._id}:${id}`, warehouseId: id as Id<"warehouses"> | undefined, quantity })),
+          ...(rest > 0 && canSee(l.warehouseId) ? [{ ...row, key: l._id as string, warehouseId: at.length ? undefined : l.warehouseId, quantity: rest }] : []),
+        ];
+      }),
       ...loose.map((a) => ({ key: a._id as string, lotNumber: a.batchNumber ?? "—", itemId: a.itemId!, warehouseId: a.warehouseId as Id<"warehouses"> | undefined, quantity: a.allocatedQuantity, expiresAt: a.expiresAt, status: "ACTIVE" as const })),
     ].filter((r) => r.expiresAt !== undefined).sort((a, b) => a.expiresAt! - b.expiresAt!);
 
@@ -97,7 +114,7 @@ export const listByExpiry = orgQuery({
         week: count("week"),
         month: count("month"),
         later: count("later"),
-        noExpiry: lots.filter((l) => l.expiresAt === undefined).length,
+        noExpiry: lots.filter((l) => l.expiresAt === undefined && canSee(l.warehouseId)).length,
       },
       truncated: allLots.length > EXPIRY_READ_LIMIT || allocations.length > EXPIRY_READ_LIMIT,
     };

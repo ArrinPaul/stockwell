@@ -488,7 +488,7 @@ export default function DashboardPage() {
             <KPI
               label={t("dashboard.totalOf", { name: domain.terms.items.toLowerCase() })}
               value={items.length}
-              meta={t("listCommon.storedCount", { count: items.filter((c) => c.status === "STORED").length })}
+              meta={t("listCommon.storedCount", { count: new Set(allocations.map((a) => a.itemId)).size })}
               icon={<BookOpen size={18} />}
             />
             <KPI
@@ -930,7 +930,7 @@ export default function DashboardPage() {
                   aria-label={t("dashboard.layoutScope")}
                   value={editScopeKey}
                   onChange={(e) => leaveDraft(e.target.value as EditScopeKey)}
-                  className="input text-xs ml-2 w-48 py-1"
+                  className="input input-sm ml-2 w-48"
                 >
                   <option value="org">{t("dashboard.organizationDefault")}</option>
                   {role === "ADMIN" && <option value="role:ADMIN">{t("dashboard.roleAdmin")}</option>}
@@ -954,7 +954,7 @@ export default function DashboardPage() {
                 <select
                   value={previewRole}
                   onChange={(e) => setPreviewRole(e.target.value as typeof previewRole)}
-                  className="input text-xs ml-2 w-32 py-1"
+                  className="input input-sm ml-2 w-32"
                 >
                   <option value="">{t("dashboard.previewMe")}</option>
                   <option value="ADMIN">{previewRoleName.ADMIN}</option>
@@ -1104,7 +1104,7 @@ export default function DashboardPage() {
                 onChange={(e) => setWidgetTitle(idx, e.target.value)}
                 placeholder={t("dashboard.customTitlePlaceholder")}
                 aria-label={t("dashboard.customTitle")}
-                className="input text-xs w-full mb-1.5"
+                className="input w-full mb-1.5"
               />
             )}
             {typeof w.config?.title === "string" && w.config.title && (

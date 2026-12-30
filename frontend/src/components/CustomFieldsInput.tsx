@@ -65,7 +65,7 @@ export function CustomFieldsInput({ defs, values, onChange, category }: Props) {
           if (f.fieldType === "longtext") {
             return (
               <div key={f._id} className="sm:col-span-2">
-                <label htmlFor={`${uid}-${f._id}`} className="block text-[12px] font-medium mb-1 text-[var(--text-secondary)]">
+                <label htmlFor={`${uid}-${f._id}`} className="field-label">
                   {labelText}
                 </label>
                 <textarea
@@ -75,7 +75,7 @@ export function CustomFieldsInput({ defs, values, onChange, category }: Props) {
                   required={f.required}
                   value={typeof val === "string" ? val : ""}
                   onChange={(e) => setField(f.key, e.target.value)}
-                  className="input text-xs"
+                  className="input"
                 />
               </div>
             );
@@ -84,7 +84,7 @@ export function CustomFieldsInput({ defs, values, onChange, category }: Props) {
           if (f.fieldType === "select") {
             return (
               <div key={f._id}>
-                <label htmlFor={`${uid}-${f._id}`} className="block text-[12px] font-medium mb-1 text-[var(--text-secondary)]">
+                <label htmlFor={`${uid}-${f._id}`} className="field-label">
                   {labelText}
                 </label>
                 <select
@@ -92,7 +92,7 @@ export function CustomFieldsInput({ defs, values, onChange, category }: Props) {
                   required={f.required}
                   value={typeof val === "string" ? val : ""}
                   onChange={(e) => setField(f.key, e.target.value)}
-                  className="input text-xs"
+                  className="input"
                 >
                   <option value="">{t("common.select")}</option>
                   {(f.options ?? []).map((o) => (
@@ -142,7 +142,7 @@ export function CustomFieldsInput({ defs, values, onChange, category }: Props) {
           if (f.fieldType === "number" || f.fieldType === "currency") {
             return (
               <div key={f._id}>
-                <label htmlFor={`${uid}-${f._id}`} className="block text-[12px] font-medium mb-1 text-[var(--text-secondary)]">
+                <label htmlFor={`${uid}-${f._id}`} className="field-label">
                   {labelText}
                   {f.fieldType === "currency" ? ` (${selectedOrganization?.currency ?? "USD"})` : ""}
                 </label>
@@ -160,7 +160,7 @@ export function CustomFieldsInput({ defs, values, onChange, category }: Props) {
                       e.target.value === "" ? undefined : Number(e.target.value)
                     )
                   }
-                  className="input text-xs tabular-nums"
+                  className="input tabular-nums"
                 />
               </div>
             );
@@ -168,7 +168,7 @@ export function CustomFieldsInput({ defs, values, onChange, category }: Props) {
 
           return (
             <div key={f._id}>
-              <label htmlFor={`${uid}-${f._id}`} className="block text-[12px] font-medium mb-1 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-${f._id}`} className="field-label">
                 {labelText}
                 {f.fieldType === "reference" && f.referenceEntityType
                   ? ` (${f.referenceEntityType} ID)`
@@ -183,7 +183,7 @@ export function CustomFieldsInput({ defs, values, onChange, category }: Props) {
                 pattern={f.pattern}
                 value={typeof val === "string" ? val : ""}
                 onChange={(e) => setField(f.key, e.target.value)}
-                className="input text-xs"
+                className="input"
               />
             </div>
           );

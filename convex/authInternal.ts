@@ -241,7 +241,13 @@ export const createSession = internalMutation({
 /**
  * Rotates a refresh token. A token is single-use: presenting an already-rotated
  * (revoked) token means it was copied, so every session of that user is revoked.
+ *
+ * One exception: a page closed or reloaded while renewing never receives its new token and comes back with the old
+ * one. That is allowed for a short while, and only if the new token was never used. The unused token is revoked, so
+ * if it was in someone's hands after all, its first use still revokes everything.
  */
+const LOST_REPLY_MS = 10 * 60 * 1000;
+
 export const rotateSession = internalMutation({
   args: { oldHash: v.string(), newHash: v.string(), userAgent: v.optional(v.string()) },
   handler: async (ctx, args) => {
@@ -251,21 +257,23 @@ export const rotateSession = internalMutation({
       .first();
     if (!session) return null;
     const now = Date.now();
-    if (session.revokedAt) {
+    const unused = session.replacedBy ? await ctx.db.get(session.replacedBy) : null;
+    if (session.revokedAt && (!unused || unused.revokedAt || now - session.revokedAt > LOST_REPLY_MS)) {
       await revokeUserSessions(ctx, session.userId);
       return null;
     }
     if (session.expiresAt < now) return null;
     const user = await ctx.db.get(session.userId);
     if (!user || !user.emailVerifiedAt) return null;
-    await ctx.db.patch(session._id, { revokedAt: now });
-    await ctx.db.insert("authSessions", {
+    if (unused) await ctx.db.patch(unused._id, { revokedAt: now });
+    const replacedBy = await ctx.db.insert("authSessions", {
       userId: session.userId,
       refreshTokenHash: args.newHash,
       userAgent: args.userAgent?.slice(0, 200) ?? session.userAgent,
       createdAt: now,
       expiresAt: now + SESSION_TTL_MS,
     });
+    await ctx.db.patch(session._id, { revokedAt: session.revokedAt ?? now, replacedBy });
     return session.userId;
   },
 });

@@ -104,8 +104,7 @@ export function TransferForm({
       <div>
         <label
           htmlFor={`${uid}-from`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("allocations.sourceWarehouse")}
         </label>
@@ -131,8 +130,7 @@ export function TransferForm({
       <div>
         <label
           htmlFor={`${uid}-item`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("allocations.itemToTransfer")}
         </label>
@@ -158,8 +156,7 @@ export function TransferForm({
       <div>
         <label
           htmlFor={`${uid}-to`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("allocations.destinationWarehouse")}
         </label>
@@ -184,8 +181,7 @@ export function TransferForm({
       <div>
         <label
           htmlFor={`${uid}-qty`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("allocations.quantity")}
         </label>
@@ -215,8 +211,7 @@ export function TransferForm({
       <div>
         <label
           htmlFor={`${uid}-notes`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("allocations.notesOptional")}
         </label>
@@ -225,7 +220,7 @@ export function TransferForm({
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           className="input"
-          placeholder={t("allocations.eGRebalancingOverloadedSilo")}
+          placeholder={t("allocations.eGTransferNote")}
         />
       </div>
 

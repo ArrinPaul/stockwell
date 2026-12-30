@@ -160,7 +160,7 @@ export default function GeneralSection() {
                   max={99}
                   value={warnPct}
                   onChange={(e) => setWarnPct(e.target.value)}
-                  className="input w-16 ml-1.5 py-1 text-xs"
+                  className="input input-sm w-16 ml-1.5"
                 />
               </label>
               <label className="text-xs text-[var(--text-secondary)]">
@@ -171,7 +171,7 @@ export default function GeneralSection() {
                   max={100}
                   value={critPct}
                   onChange={(e) => setCritPct(e.target.value)}
-                  className="input w-16 ml-1.5 py-1 text-xs"
+                  className="input input-sm w-16 ml-1.5"
                 />
               </label>
               <Button

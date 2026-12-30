@@ -300,7 +300,7 @@ export default function ReportsPage() {
                             aria-label={t("reports.startDate")}
                             value={startDate}
                             onChange={(e) => setStartDate(e.target.value)}
-                            className="input text-sm w-auto min-w-0"
+                            className="input w-auto min-w-0"
                         />
                         <span aria-hidden="true" style={{ color: "var(--text-muted)" }}>–</span>
                         <input
@@ -308,7 +308,7 @@ export default function ReportsPage() {
                             aria-label={t("reports.endDate")}
                             value={endDate}
                             onChange={(e) => setEndDate(e.target.value)}
-                            className="input text-sm w-auto min-w-0"
+                            className="input w-auto min-w-0"
                         />
                     </div>}
 
@@ -706,7 +706,7 @@ export default function ReportsPage() {
                         <select
                             value={valMethod}
                             onChange={(e) => setValMethod(e.target.value as ValuationMethod | "DEFAULT")}
-                            className="input text-xs w-48"
+                            className="input w-48"
                             aria-label={t("reports.overrideValuationMethod")}
                         >
                             <option value="DEFAULT">{t("reports.organizationDefault")}</option>

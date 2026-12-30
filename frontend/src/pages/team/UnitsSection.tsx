@@ -95,7 +95,7 @@ export default function UnitsSection() {
               maxLength={60}
               onChange={(e) => setUnitName(e.target.value)}
               placeholder={t("team.nameEGTonne")}
-              className="input text-xs w-36"
+              className="input w-36"
               aria-label={t("team.unitName")}
             />
             <input
@@ -105,7 +105,7 @@ export default function UnitsSection() {
               maxLength={12}
               onChange={(e) => setUnitSymbol(e.target.value)}
               placeholder={t("team.symbolEGT")}
-              className="input text-xs w-28"
+              className="input w-28"
               aria-label={t("team.unitSymbol")}
             />
             <input
@@ -115,7 +115,7 @@ export default function UnitsSection() {
               maxLength={12}
               onChange={(e) => setUnitBaseSymbol(e.target.value)}
               placeholder={t("team.baseSymbolEGKg")}
-              className="input text-xs w-32"
+              className="input w-32"
               aria-label={t("team.baseUnitSymbol")}
             />
             <input
@@ -127,7 +127,7 @@ export default function UnitsSection() {
               value={unitFactor}
               onChange={(e) => setUnitFactor(e.target.value)}
               placeholder={t("team.factorEG1000")}
-              className="input text-xs w-28"
+              className="input w-28"
               aria-label={t("team.conversionFactor")}
             />
             <Button type="submit" variant="secondary" loading={creatingUnit}>

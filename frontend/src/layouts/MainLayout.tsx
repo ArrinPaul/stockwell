@@ -1,18 +1,19 @@
-import { useState, useEffect, useRef } from "react";
-import { Link, NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Warehouse, Package, PackageOpen,
   ArrowRightLeft, Tags, Hourglass, Receipt, ClipboardCheck, Wrench, Lightbulb, ScrollText, BarChart3,
   Settings as SettingsIcon, Menu, X, LogOut, Sun, Moon, Keyboard,
-  PanelLeftClose, PanelLeft, Users, SlidersHorizontal, Globe, ChevronDown,
+  PanelLeftClose, PanelLeft, Users, SlidersHorizontal, Globe, ChevronDown, ChevronsUpDown, UserRound,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import i18n, { setAppLocale, type SupportedLocale } from "../i18n";
+import { setAppLocale, type SupportedLocale } from "../i18n";
 import { useAuth } from "../auth/authContext";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useData } from "../contexts/ConvexDataContext";
 import { useOrganization } from "../contexts/OrganizationContext";
+import { ActionMenu, ActionMenuItem } from "../components/ui/ActionMenu";
 import { useTheme } from "../contexts/ThemeContext";
 import { useToast } from "../components/Toast";
 import { OrganizationSelector } from "../components/OrganizationSelector";
@@ -29,45 +30,49 @@ import {
   KeyboardShortcutsHelp,
 } from "../components/AccessibilityUI";
 
+import { applyWorkspaceWords } from "../i18n/workspaceWords";
 import BrandMark from "../components/BrandMark";
 import { useModules, ROUTE_MODULE } from "../hooks/useModules";
 import { useApplyBranding } from "../hooks/useBranding";
 
 const NAV = [
-  { to: "/", get label() { return i18n.t("nav.dashboard"); }, icon: LayoutDashboard, section: "Overview" },
-  { to: "/warehouses", get label() { return i18n.t("nav.warehouses"); }, icon: Warehouse, section: "Operations" },
-  { to: "/items", get label() { return i18n.t("nav.items"); }, icon: Package, section: "Operations" },
-  { to: "/resources", get label() { return i18n.t("nav.resources"); }, icon: PackageOpen, section: "Operations" },
-  { to: "/allocations", get label() { return i18n.t("nav.allocations"); }, icon: ArrowRightLeft, section: "Operations" },
-  { to: "/lots", get label() { return i18n.t("nav.lots"); }, icon: Tags, section: "Operations" },
-  { to: "/expiry", get label() { return i18n.t("nav.expiry"); }, icon: Hourglass, section: "Operations" },
-  { to: "/sales-orders", get label() { return i18n.t("nav.salesOrders"); }, icon: Receipt, section: "Operations" },
-  { to: "/cycle-counts", get label() { return i18n.t("nav.cycleCounts"); }, icon: ClipboardCheck, section: "Operations" },
-  { to: "/work-orders", get label() { return i18n.t("nav.workOrders"); }, icon: Wrench, section: "Operations" },
-  { to: "/ai-insights", get label() { return i18n.t("nav.aiInsights"); }, icon: Lightbulb, section: "Intelligence" },
-  { to: "/audit-log", get label() { return i18n.t("nav.auditLog"); }, icon: ScrollText, section: "Intelligence" },
-  { to: "/reports", get label() { return i18n.t("nav.reports"); }, icon: BarChart3, section: "Intelligence" },
-  { to: "/team", get label() { return i18n.t("nav.team"); }, icon: Users, section: "Settings" },
-  { to: "/settings", get label() { return i18n.t("nav.settings"); }, icon: SettingsIcon, section: "Settings" },
-  { to: "/custom-fields", get label() { return i18n.t("nav.customFields"); }, icon: SlidersHorizontal, section: "Settings" },
-];
+  { to: "/", key: "nav.dashboard", icon: LayoutDashboard, section: null },
+  { to: "/warehouses", key: "nav.warehouses", term: "warehouses", icon: Warehouse, section: "nav.sectionStock" },
+  { to: "/items", key: "nav.items", term: "items", icon: Package, section: "nav.sectionStock" },
+  { to: "/resources", key: "nav.resources", term: "resources", icon: PackageOpen, section: "nav.sectionStock" },
+  { to: "/allocations", key: "nav.allocations", term: "allocations", icon: ArrowRightLeft, section: "nav.sectionStock" },
+  { to: "/lots", key: "nav.lots", icon: Tags, section: "nav.sectionStock" },
+  { to: "/expiry", key: "nav.expiry", icon: Hourglass, section: "nav.sectionStock" },
+  { to: "/sales-orders", key: "nav.salesOrders", icon: Receipt, section: "nav.sectionOrders" },
+  { to: "/cycle-counts", key: "nav.cycleCounts", icon: ClipboardCheck, section: "nav.sectionOrders" },
+  { to: "/work-orders", key: "nav.workOrders", icon: Wrench, section: "nav.sectionOrders" },
+  { to: "/ai-insights", key: "nav.aiInsights", icon: Lightbulb, section: "nav.sectionReports" },
+  { to: "/reports", key: "nav.reports", icon: BarChart3, section: "nav.sectionReports" },
+  { to: "/audit-log", key: "nav.auditLog", icon: ScrollText, section: "nav.sectionReports" },
+  { to: "/team", key: "nav.team", icon: Users, section: "nav.sectionWorkspace" },
+  { to: "/settings", key: "nav.settings", icon: SettingsIcon, section: "nav.sectionWorkspace" },
+  { to: "/custom-fields", key: "nav.customFields", icon: SlidersHorizontal, section: "nav.sectionWorkspace" },
+] as const;
 
-const SECTIONS = ["Overview", "Operations", "Intelligence", "Settings"] as const;
-const SECTION_KEYS = {
-  Overview: "nav.sectionOverview",
-  Operations: "nav.sectionOperations",
-  Intelligence: "nav.sectionIntelligence",
-  Settings: "nav.sectionSettings",
-} as const;
-
-const ROLE_DOT: Record<string, string> = {
-  ADMIN: "var(--status-danger-text)",
-  MANAGER: "var(--status-info-text)",
-  OPERATOR: "var(--accent)",
-};
+const SECTIONS = [null, "nav.sectionStock", "nav.sectionOrders", "nav.sectionReports", "nav.sectionWorkspace"] as const;
+const RAIL_KEY = "stockwell_sidebar";
 
 export default function MainLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    try {
+      return localStorage.getItem(RAIL_KEY) !== "closed";
+    } catch {
+      return true;
+    }
+  });
+  function toggleSidebar() {
+    setSidebarOpen(!sidebarOpen);
+    try {
+      localStorage.setItem(RAIL_KEY, sidebarOpen ? "closed" : "open");
+    } catch {
+      /* storage unavailable */
+    }
+  }
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileNavRef = useRef<HTMLElement>(null);
   useFocusTrap(mobileOpen, mobileNavRef);
@@ -84,6 +89,11 @@ export default function MainLayout() {
   const { organizationName } = useData();
   const { selectedOrganization } = useOrganization();
   const domain = getDomainConfig(selectedOrganization?.industry, selectedOrganization?.customDomainConfig);
+  const words = JSON.stringify(domain.terms);
+  useLayoutEffect(() => {
+    applyWorkspaceWords(JSON.parse(words));
+    return () => applyWorkspaceWords(null);
+  }, [words]);
   const { theme, toggleTheme } = useTheme();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -111,6 +121,10 @@ export default function MainLayout() {
   });
 
   const pathname = location.pathname;
+  // On a short screen the open page's link may be below the edge of the menu
+  useEffect(() => {
+    document.querySelectorAll(".rail-scroll .active").forEach((el) => el.scrollIntoView({ block: "nearest" }));
+  }, [pathname, sidebarOpen]);
   useEffect(() => {
     if (mobileOpen) {
       const timer = requestAnimationFrame(() => setMobileOpen(false));
@@ -139,46 +153,13 @@ export default function MainLayout() {
 
   const { isEnabled: moduleOn } = useModules();
   const branding = useApplyBranding();
-  const navItems = NAV.filter((item) => !ROUTE_MODULE[item.to] || moduleOn(ROUTE_MODULE[item.to])).map((item) => {
-    if (item.to === "/") return { ...item, label: t("nav.dashboard") };
-    if (item.to === "/warehouses") return { ...item, label: domain.terms.warehouses };
-    if (item.to === "/items") return { ...item, label: domain.terms.items };
-    if (item.to === "/resources") return { ...item, label: domain.terms.resources };
-    if (item.to === "/allocations") return { ...item, label: domain.terms.allocations };
-    if (item.to === "/lots") return { ...item, label: t("nav.lots") };
-    if (item.to === "/expiry") return { ...item, label: t("nav.expiry") };
-    if (item.to === "/sales-orders") return { ...item, label: t("nav.salesOrders") };
-    if (item.to === "/cycle-counts") return { ...item, label: t("nav.cycleCounts") };
-    if (item.to === "/work-orders") return { ...item, label: t("nav.workOrders") };
-    if (item.to === "/ai-insights") return { ...item, label: t("nav.aiInsights") };
-    if (item.to === "/audit-log") return { ...item, label: t("nav.auditLog") };
-    if (item.to === "/reports") return { ...item, label: t("nav.reports") };
-    if (item.to === "/team") return { ...item, label: t("nav.team") };
-    if (item.to === "/settings") return { ...item, label: t("nav.settings") };
-    if (item.to === "/custom-fields") return { ...item, label: t("nav.customFields") };
-    return item;
-  });
+  const navItems = NAV.filter((item) => !ROUTE_MODULE[item.to] || moduleOn(ROUTE_MODULE[item.to])).map((item) => ({
+    ...item,
+    label: "term" in item ? domain.terms[item.term] : t(item.key),
+  }));
 
-  const PAGE_TITLES: Record<string, string> = {
-    "": "Dashboard",
-    account: t("account.title"),
-    warehouses: domain.terms.warehouses,
-    items: domain.terms.items,
-    resources: domain.terms.resources,
-    allocations: domain.terms.allocations,
-    lots: "Lots & serials",
-    expiry: t("nav.expiry"),
-    "sales-orders": "Sales orders",
-    "cycle-counts": "Cycle counts",
-    "work-orders": "Work orders",
-    "ai-insights": "Insights",
-    "audit-log": "Audit log",
-    reports: "Reports",
-    team: "Team",
-    settings: t("nav.settings"),
-  };
   const seg = location.pathname.split("/")[1] ?? "";
-  const currentPage = PAGE_TITLES[seg] ?? seg.replace(/-/g, " ");
+  const currentPage = seg === "account" ? t("account.title") : navItems.find((n) => n.to === `/${seg}`)?.label ?? seg.replace(/-/g, " ");
 
   useEffect(() => {
     document.title = `${currentPage} — ${BRAND.name}`;
@@ -186,8 +167,6 @@ export default function MainLayout() {
 
   const userName = currentUser?.name || currentUser?.email || "User";
   const userInitial = userName.charAt(0).toUpperCase();
-  const userRole = currentUser?.role ?? "—";
-  const dotColor = ROLE_DOT[userRole] ?? "var(--text-muted)";
 
   // Menu groups the person has folded away. The group that holds the open page always stays open.
   const [foldedGroups, setFoldedGroups] = useState<string[]>(() => {
@@ -215,7 +194,7 @@ export default function MainLayout() {
     return (
       <>
         {/* Brand */}
-        <div className="flex items-center gap-3 px-4 py-3 min-h-[52px]">
+        <div className={`flex items-center gap-3 min-h-[56px] ${expanded ? "px-4" : "justify-center"}`}>
           <div
             className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
             style={{ background: "var(--rail-active-bg)", color: "var(--rail-active-text)" }}
@@ -233,7 +212,7 @@ export default function MainLayout() {
                 {BRAND.shortName}
               </p>
               <p className="text-[11px] mt-1 truncate" style={{ color: "var(--rail-text-muted)" }}>
-                {organizationName || "No organization"}
+                {organizationName || t("nav.noWorkspace")}
               </p>
             </div>
           )}
@@ -251,24 +230,18 @@ export default function MainLayout() {
         </div>
 
         {/* Navigation */}
-        <nav aria-label={t("nav.primary")} className="rail-scroll flex-1 px-3 py-2 overflow-y-auto space-y-3 border-t" style={{ borderColor: "var(--rail-border)" }}>
+        <nav aria-label={t("nav.primary")} className="rail-scroll flex-1 px-3 pb-4 pt-1 overflow-y-auto">
           {SECTIONS.map((section) => {
             const items = navItems.filter((n) => n.section === section);
             if (items.length === 0) return null;
             const holdsCurrentPage = items.some((n) => (n.to === "/" ? location.pathname === "/" : location.pathname.startsWith(n.to)));
-            const groupOpen = !expanded || holdsCurrentPage || !foldedGroups.includes(section);
+            const groupOpen = !section || !expanded || holdsCurrentPage || !foldedGroups.includes(section);
             return (
-              <div key={section}>
-                {expanded && (
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(section)}
-                    aria-expanded={groupOpen}
-                    className="w-full flex items-center justify-between px-3 pb-1.5 text-xs font-medium rounded-md hover:opacity-100"
-                    style={{ color: "var(--rail-text-muted)", opacity: 0.85 }}
-                  >
-                    {t(SECTION_KEYS[section])}
-                    <ChevronDown size={13} aria-hidden="true" className={`transition-transform ${groupOpen ? "" : "-rotate-90"}`} />
+              <div key={section ?? "top"} className={section ? (expanded ? "mt-4" : "mt-2 pt-2 border-t border-[var(--rail-border)]") : ""}>
+                {expanded && section && (
+                  <button type="button" onClick={() => toggleGroup(section)} aria-expanded={groupOpen} className="rail-group">
+                    {t(section)}
+                    <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${groupOpen ? "" : "-rotate-90"}`} />
                   </button>
                 )}
                 <div className="fold" data-open={groupOpen}><div className="space-y-0.5">
@@ -277,98 +250,56 @@ export default function MainLayout() {
                       key={to}
                       to={to}
                       end={to === "/"}
-                      className={({ isActive }) =>
-                        `sidebar-nav-item ${isActive ? "active" : ""} ${
-                          !expanded ? "justify-center px-0" : ""
-                        }`
-                      }
-                      title={!expanded ? label : undefined}
+                      className={({ isActive }) => `sidebar-nav-item ${isActive ? "active" : ""} ${expanded ? "" : "justify-center px-0"}`}
+                      aria-label={expanded ? undefined : label}
+                      title={expanded ? undefined : label}
                     >
-                      <Icon size={16} strokeWidth={1.75} className="flex-shrink-0" aria-hidden="true" />
+                      <Icon size={17} strokeWidth={1.75} className="flex-shrink-0" aria-hidden="true" />
                       {expanded && <span className="truncate">{label}</span>}
                     </NavLink>
                   ))}
-                </div>
-                </div>
+                </div></div>
               </div>
             );
           })}
         </nav>
 
-        {/* Footer */}
-        <div className="p-2 space-y-1 border-t" style={{ borderColor: "var(--rail-border)" }}>
-          {expanded ? (
-            <div className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg" style={{ background: "var(--rail-surface)" }}>
-              <div
-                className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-semibold"
-                style={{ background: "var(--rail-active-bg)", color: "var(--rail-active-text)" }}
-                aria-hidden="true"
-              >
-                {userInitial}
-              </div>
-              <div className="overflow-hidden flex-1 min-w-0">
-                <Link
-                  to="/account"
-                  title={t("account.link")}
-                  className="block text-xs font-medium truncate hover:underline"
-                  style={{ color: "var(--rail-text)" }}
-                >
-                  {userName}
-                </Link>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: dotColor }} aria-hidden="true" />
-                  <span className="text-[11px] capitalize" style={{ color: "var(--rail-text-muted)" }}>
-                    {currentUser?.role ? t(`roles.${currentUser.role}`) : "—"}
-                  </span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="flex justify-center">
-              <div
-                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold"
-                style={{ background: "var(--rail-active-bg)", color: "var(--rail-active-text)" }}
-                title={userName}
-              >
-                {userInitial}
-              </div>
-            </div>
-          )}
-
-          <div className={`flex gap-1 ${expanded ? "" : "flex-col items-center"}`}>
-            <button
-              type="button"
-              onClick={() => setAppLocale(i18n.language === "hi" ? "en" : "hi")}
-              aria-label={t("common.language")}
-              title={(i18n.language as SupportedLocale) === "hi" ? "English" : "हिन्दी"}
-              className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11px] font-semibold rounded-md transition-colors hover:bg-white/10"
-              style={{ color: "var(--rail-text-muted)" }}
-            >
-              <Globe size={15} aria-hidden="true" />
-              {expanded && <span>{(i18n.language as SupportedLocale) === "hi" ? "English" : "हिन्दी"}</span>}
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              title={theme === "dark" ? "Light mode" : "Dark mode"}
-              className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11px] font-semibold rounded-md transition-colors hover:bg-white/10"
-              style={{ color: "var(--rail-text-muted)" }}
-            >
-              {theme === "dark" ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
-              {expanded && <span>{theme === "dark" ? t("listCommon.light") : t("listCommon.dark")}</span>}
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              aria-label={t("common.signOut")}
-              title={t("common.signOut")}
-              className="flex-1 flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold rounded-md transition-colors hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)]"
-              style={{ color: "var(--rail-text-muted)" }}
-            >
-              <LogOut size={15} aria-hidden="true" />
-            </button>
-          </div>
+        {/* Account */}
+        <div className="p-2 border-t border-[var(--rail-border)]">
+          <ActionMenu
+            up
+            label={t("nav.accountMenu", { name: userName })}
+            triggerClassName={`rail-account ${expanded ? "" : "justify-center px-0"}`}
+            trigger={
+              <>
+                <span className="rail-avatar" aria-hidden="true">{userInitial}</span>
+                {expanded && (
+                  <>
+                    <span className="min-w-0 flex-1 text-left">
+                      <span className="block truncate text-[13px] font-medium text-[var(--rail-text)]">{userName}</span>
+                      <span className="block truncate text-xs text-[var(--rail-text-muted)]">{currentUser?.role ? t(`roles.${currentUser.role}`) : "—"}</span>
+                    </span>
+                    <ChevronsUpDown size={15} className="flex-shrink-0 text-[var(--rail-text-muted)]" aria-hidden="true" />
+                  </>
+                )}
+              </>
+            }
+          >
+            <ActionMenuItem onClick={() => navigate("/account")}>
+              <UserRound size={16} aria-hidden="true" /> {t("account.link")}
+            </ActionMenuItem>
+            <ActionMenuItem onClick={() => setAppLocale(i18n.language === "hi" ? "en" : "hi")}>
+              <Globe size={16} aria-hidden="true" /> {(i18n.language as SupportedLocale) === "hi" ? "English" : "हिन्दी"}
+            </ActionMenuItem>
+            <ActionMenuItem onClick={toggleTheme}>
+              {theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+              {t(theme === "dark" ? "nav.lightTheme" : "nav.darkTheme")}
+            </ActionMenuItem>
+            <div className="my-1 border-t border-[var(--border)]" role="separator" />
+            <ActionMenuItem onClick={handleLogout}>
+              <LogOut size={16} aria-hidden="true" /> {t("common.signOut")}
+            </ActionMenuItem>
+          </ActionMenu>
         </div>
       </>
     );
@@ -411,7 +342,7 @@ export default function MainLayout() {
         aria-label={t("nav.mobile")}
         inert={!mobileOpen}
         tabIndex={-1}
-        className="fixed inset-y-0 left-0 z-50 w-[248px] flex flex-col transition-transform duration-200 md:hidden"
+        className="fixed inset-y-0 left-0 z-50 w-[272px] max-w-[85vw] flex flex-col transition-transform duration-200 md:hidden"
         style={{
           background: "var(--rail-bg)",
           borderRight: "1px solid var(--rail-border)",
@@ -424,8 +355,9 @@ export default function MainLayout() {
       {/* Desktop sidebar */}
       <aside
         aria-label={t("nav.sidebar")}
-        className="hidden md:flex flex-col flex-shrink-0 sticky top-0 h-screen transition-[width] duration-200"
+        className="hidden md:flex flex-col flex-shrink-0 sticky top-0 z-20 h-screen transition-[width] duration-200"
         style={{
+          borderRight: "1px solid var(--rail-border)",
           background: "var(--rail-bg)",
           width: sidebarOpen ? "var(--sidebar-width)" : "var(--sidebar-collapsed)",
         }}
@@ -449,10 +381,10 @@ export default function MainLayout() {
 
           <button
             type="button"
-            onClick={() => setSidebarOpen((v) => !v)}
-            aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            onClick={toggleSidebar}
+            aria-label={t(sidebarOpen ? "nav.collapse" : "nav.expand")}
             className="p-2 rounded-md hover:bg-[var(--surface-subtle)] text-[var(--text-secondary)] hidden md:flex items-center justify-center"
-            title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            title={t(sidebarOpen ? "nav.collapse" : "nav.expand")}
           >
             {sidebarOpen ? (
               <PanelLeftClose size={17} aria-hidden="true" />

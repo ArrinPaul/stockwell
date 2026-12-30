@@ -112,8 +112,7 @@ export default function MembersSection() {
             <div className="w-full sm:w-80">
               <label
                 htmlFor="team-add-email"
-                className="block text-[13px] font-medium mb-1.5"
-                style={{ color: "var(--text-secondary)" }}
+                className="field-label"
               >
                 {t("team.invite.label")} *
               </label>
@@ -130,8 +129,7 @@ export default function MembersSection() {
             <div>
               <label
                 htmlFor="team-add-role"
-                className="block text-[13px] font-medium mb-1.5"
-                style={{ color: "var(--text-secondary)" }}
+                className="field-label"
               >
                 {t("team.role")}
               </label>
@@ -282,7 +280,7 @@ export default function MembersSection() {
                             onChange={(e) =>
                               handleRoleChange(u._id, e.target.value as Role)
                             }
-                            className="input py-1 w-36"
+                            className="input input-sm w-36"
                             aria-label={`Role for ${u.email}`}
                           >
                             {ROLES.map((r) => (

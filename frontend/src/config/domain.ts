@@ -1,12 +1,16 @@
 import type { ItemStatus, CustomDomainConfig, IndustryProfile, ResourceType } from "../types";
 import i18n from "../i18n";
 
-// Hindi for the built-in default names. Names an admin typed themselves are never translated.
+// Hindi for the names we ship, in the presets and in the templates. Any other name an admin typed is left as it is.
 const HI: Record<string, string> = {
+  "Product": "उत्पाद", "Products": "उत्पाद", "Ingredient": "सामग्री", "Ingredients": "सामग्रियाँ", "Materials": "सामग्रियाँ",
+  "Tool": "औज़ार", "Tools": "औज़ार", "Issue": "निर्गम", "Issues": "निर्गम", "Medicine": "दवा", "Medicines": "दवाएँ", "Consumables": "उपभोग्य वस्तुएँ",
+  "Part": "पुर्ज़ा", "Parts": "पुर्ज़े", "Parts room": "पुर्ज़ा कक्ष", "Parts rooms": "पुर्ज़ा कक्ष", "Site store": "साइट भंडार", "Site stores": "साइट भंडार",
+  "Store": "भंडार", "Stores": "भंडार", "Store room": "भंडार कक्ष", "Store rooms": "भंडार कक्ष",
   "Allocation": "आवंटन", "Allocations": "आवंटन", "Lot allocation": "लॉट आवंटन", "Lot allocations": "लॉट आवंटन",
   "Reservation": "आरक्षण", "Reservations": "आरक्षण", "Work allocation": "कार्य आवंटन", "Work allocations": "कार्य आवंटन",
   "Assembly / good": "असेंबली / माल", "Batch / lot": "बैच / लॉट", "Crop": "फ़सल", "Crops": "फ़सलें", "Item": "वस्तु",
-  "Inventory items": "इन्वेंट्री वस्तुएँ", "Product / SKU": "उत्पाद / SKU", "Products & sKUs": "उत्पाद और SKU",
+  "Inventory items": "इन्वेंट्री वस्तुएँ", "Product / SKU": "उत्पाद / SKU", "Products & SKUs": "उत्पाद और SKU",
   "Batches & lots": "बैच और लॉट", "Goods & assemblies": "माल और असेंबली",
   "Material": "सामग्री", "Materials & components": "सामग्री और पुर्ज़े", "Reagent / supply": "अभिकर्मक / आपूर्ति",
   "Reagents & supplies": "अभिकर्मक और आपूर्ति", "Resource": "संसाधन", "Resources": "संसाधन", "Supply": "आपूर्ति",
@@ -123,7 +127,7 @@ export const INDUSTRY_PRESETS: Record<IndustryProfile, DomainConfig> = {
     description: "Manage SKUs, fulfillment centers, packaging supplies, and order stock reservations.",
     terms: {
       item: "Product / SKU",
-      items: "Products & sKUs",
+      items: "Products & SKUs",
       resource: "Supply",
       resources: "Packaging & supplies",
       warehouse: "Fulfillment center",
@@ -212,14 +216,14 @@ export function getDomainConfig(industry?: IndustryProfile, custom?: CustomDomai
     ...base,
     label: hi(base.label),
     terms: {
-      item: custom?.terms?.item?.trim() || hi(t.item),
-      items: custom?.terms?.items?.trim() || hi(t.items),
-      resource: custom?.terms?.resource?.trim() || hi(t.resource),
-      resources: custom?.terms?.resources?.trim() || hi(t.resources),
-      warehouse: custom?.terms?.warehouse?.trim() || hi(t.warehouse),
-      warehouses: custom?.terms?.warehouses?.trim() || hi(t.warehouses),
-      allocation: custom?.terms?.allocation?.trim() || hi(t.allocation),
-      allocations: custom?.terms?.allocations?.trim() || hi(t.allocations),
+      item: hi(custom?.terms?.item?.trim() || t.item),
+      items: hi(custom?.terms?.items?.trim() || t.items),
+      resource: hi(custom?.terms?.resource?.trim() || t.resource),
+      resources: hi(custom?.terms?.resources?.trim() || t.resources),
+      warehouse: hi(custom?.terms?.warehouse?.trim() || t.warehouse),
+      warehouses: hi(custom?.terms?.warehouses?.trim() || t.warehouses),
+      allocation: hi(custom?.terms?.allocation?.trim() || t.allocation),
+      allocations: hi(custom?.terms?.allocations?.trim() || t.allocations),
     },
     statuses: base.statuses.map((s) => ({
       ...s,

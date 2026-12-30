@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useState, useId } from "react";
 import { getDomainConfig } from "../../config/domain";
+import { MoneyInput } from "../../components/ui/MoneyInput";
 import type { IndustryProfile } from "../../types";
 import type { FormData } from "./shared";
 
@@ -62,8 +63,7 @@ export function ResourceForm({
       <div>
         <label
           htmlFor={`${uid}-f1`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("resources.name")}
         </label>
@@ -73,7 +73,7 @@ export function ResourceForm({
           value={form.name}
           onChange={(e) => set("name", e.target.value)}
           className={`input ${errors.name ? "input-error" : ""}`}
-          placeholder={t("resources.eGNpkFertilizer")}
+          placeholder={t("resources.eGSupplyName")}
         />
         {errors.name && (
           <p
@@ -87,8 +87,7 @@ export function ResourceForm({
       <div>
         <label
           htmlFor={`${uid}-f2`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("resources.type")}
         </label>
@@ -108,8 +107,7 @@ export function ResourceForm({
       <div>
         <label
           htmlFor={`${uid}-f3`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("resources.stockQuantity")}
         </label>
@@ -137,8 +135,7 @@ export function ResourceForm({
         <div>
           <label
             htmlFor={`${uid}-f4`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             {t("resources.minStockAlert")}
           </label>
@@ -156,8 +153,7 @@ export function ResourceForm({
         <div>
           <label
             htmlFor={`${uid}-f5`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             {t("resources.reorderQty")}
           </label>
@@ -177,29 +173,18 @@ export function ResourceForm({
         <div>
           <label
             htmlFor={`${uid}-cost`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             {t("items.unitCost")}
           </label>
-          <input
-            id={`${uid}-cost`}
-            type="number"
-            min={0}
-            step="any"
-            value={form.unitCost}
-            onChange={(e) => set("unitCost", e.target.value)}
-            className="input"
-            placeholder="0.00"
-          />
+          <MoneyInput id={`${uid}-cost`} value={form.unitCost} onChange={(e) => set("unitCost", e.target.value)} />
         </div>
       </div>
       {suppliers && suppliers.length > 0 && (
         <div>
           <label
             htmlFor={`${uid}-sup`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             {t("resources.supplierOptional")}
           </label>

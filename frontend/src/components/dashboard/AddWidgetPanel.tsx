@@ -48,7 +48,7 @@ export default function AddWidgetPanel({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("dashboard.searchWidgets")}
             aria-label={t("dashboard.searchWidgets")}
-            className="input text-xs w-full pl-8 py-1.5"
+            className="input w-full pl-8"
           />
         </label>
         <div className="flex flex-wrap gap-1" role="group" aria-label={t("dashboard.widgetCategories")}>

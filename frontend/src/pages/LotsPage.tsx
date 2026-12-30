@@ -230,7 +230,7 @@ export default function LotsPage() {
           <select
             value={lookupMode}
             onChange={(e) => setLookupMode(e.target.value as "lot" | "serial")}
-            className="input w-40 text-xs"
+            className="input w-40"
             aria-label={t("lots.lookupMode")}
           >
             <option value="lot">{t("lots.lotNumber")}</option>
@@ -241,7 +241,7 @@ export default function LotsPage() {
             value={lookupInput}
             onChange={(e) => setLookupInput(e.target.value)}
             placeholder={lookupMode === "lot" ? "Exact lot number (e.g. LOT-2026-01)" : "Exact serial number (e.g. SN-0042)"}
-            className="input flex-1 min-w-[220px] text-xs"
+            className="input flex-1 min-w-[220px]"
             aria-label={t("lots.recallLookupQuery")}
           />
           <Button type="submit" variant="secondary">
@@ -451,7 +451,7 @@ export default function LotsPage() {
                           aria-label={t("listCommon.statusFor", { name: lot.lotNumber })}
                           value={lot.status}
                           onChange={(e) => handleStatusChange(lot._id, e.target.value as LotStatus)}
-                          className="input text-xs py-1 px-2 w-32 inline-block"
+                          className="input input-sm w-32 inline-block"
                         >
                           <option value="ACTIVE">{t("lots.active")}</option>
                           <option value="QA_HOLD">{t("lots.qaHold")}</option>
@@ -485,7 +485,7 @@ export default function LotsPage() {
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title={t("lots.createLot")}>
         <form onSubmit={handleCreateLot} className="space-y-4">
           <div>
-            <label htmlFor={`${uid}-item`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+            <label htmlFor={`${uid}-item`} className="field-label">
               {domain.terms.item} *
             </label>
             <select
@@ -504,7 +504,7 @@ export default function LotsPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor={`${uid}-lot`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-lot`} className="field-label">
                 {t("lots.lotNumber2")}
               </label>
               <input
@@ -517,7 +517,7 @@ export default function LotsPage() {
               />
             </div>
             <div>
-              <label htmlFor={`${uid}-qty`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-qty`} className="field-label">
                 {t("allocations.quantity")}
               </label>
               <input
@@ -536,7 +536,7 @@ export default function LotsPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor={`${uid}-status`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-status`} className="field-label">
                 {t("lots.initialStatus")}
               </label>
               <select
@@ -552,7 +552,7 @@ export default function LotsPage() {
               </select>
             </div>
             <div>
-              <label htmlFor={`${uid}-exp`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-exp`} className="field-label">
                 {t("lots.expiryDate")}
               </label>
               <input
@@ -567,7 +567,7 @@ export default function LotsPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor={`${uid}-wh`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-wh`} className="field-label">
                 {domain.terms.warehouse}
               </label>
               <select
@@ -586,7 +586,7 @@ export default function LotsPage() {
               </select>
             </div>
             <div>
-              <label htmlFor={`${uid}-bin`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-bin`} className="field-label">
                 {t("lots.storageBin")}
               </label>
               <select
@@ -605,7 +605,7 @@ export default function LotsPage() {
           </div>
 
           <div>
-            <label htmlFor={`${uid}-serials`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+            <label htmlFor={`${uid}-serials`} className="field-label">
               {t("lots.serialNumbersCommaOrNewline")}
             </label>
             <textarea
@@ -613,13 +613,13 @@ export default function LotsPage() {
               rows={2}
               value={serialsText}
               onChange={(e) => setSerialsText(e.target.value)}
-              className="input font-mono text-xs"
+              className="input font-mono"
               placeholder={t("lots.sn001Sn002Sn")}
             />
           </div>
 
           <div>
-            <label htmlFor={`${uid}-notes`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+            <label htmlFor={`${uid}-notes`} className="field-label">
               {t("cycleCounts.notes")}
             </label>
             <input

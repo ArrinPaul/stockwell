@@ -29,7 +29,7 @@ export default function RenameForm({ name, maxLength, onSave, onDone }: { name: 
         if (e.key === "Escape") onDone();
       }}
     >
-      <input autoFocus required maxLength={maxLength} value={value} onChange={(e) => setValue(e.target.value)} className="input text-xs flex-1 min-w-40" aria-label={`${t("team.rename")}: ${name}`} />
+      <input autoFocus required maxLength={maxLength} value={value} onChange={(e) => setValue(e.target.value)} className="input flex-1 min-w-40" aria-label={`${t("team.rename")}: ${name}`} />
       <Button type="submit" variant="secondary" size="sm" loading={saving}>
         {t("team.rename")}
       </Button>

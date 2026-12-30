@@ -48,7 +48,7 @@ test.describe("Authenticated App", () => {
     // Navigate to resources
     await page.locator('a[href="/resources"]').click();
     await expect(page).toHaveURL(/\/resources/);
-    await expect(page.locator("h1:has-text('Resources')")).toBeVisible();
+    await expect(page.locator("h1:has-text('Supplies')")).toBeVisible();
 
     // Navigate to allocations
     await page.locator('a[href="/allocations"]').click();
@@ -77,18 +77,11 @@ test.describe("Authenticated App", () => {
   });
 
   test("theme toggle works", async ({ page }) => {
-    // Find and click the theme toggle (in sidebar)
-    const themeBtn = page.locator(
-      "text=Dark Mode, text=Light Mode, button:has(svg)"
-    );
-    const firstToggle = themeBtn.first();
-    if (await firstToggle.isVisible()) {
-      await firstToggle.click();
-      // Check that theme class changed on html element
-      const html = page.locator("html");
-      const classList = await html.getAttribute("class");
-      expect(classList).toBeDefined();
-    }
+    const html = page.locator("html");
+    const before = await html.getAttribute("class");
+    await page.getByRole("button", { name: /^Account menu/ }).click();
+    await page.getByRole("menuitem", { name: /theme$/ }).click();
+    await expect(html).not.toHaveAttribute("class", before ?? "");
   });
 
   test("warehouses page has required elements", async ({ page }) => {
@@ -116,7 +109,7 @@ test.describe("Authenticated App", () => {
   test("resources page displays correctly", async ({ page }) => {
     await page.locator('a[href="/resources"]').click();
     await expect(page).toHaveURL(/\/resources/);
-    await expect(page.locator("h1:has-text('Resources')")).toBeVisible();
+    await expect(page.locator("h1:has-text('Supplies')")).toBeVisible();
   });
 
   test("allocations page displays correctly", async ({ page }) => {

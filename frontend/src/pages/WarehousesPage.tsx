@@ -87,7 +87,7 @@ function WarehouseForm({ initial, customFieldDefs, onSubmit, onClose }: {
         value={form.name}
         onChange={(e) => set("name", e.target.value)}
         error={errors.name}
-        placeholder={t("warehouses.eGNorthGrainSilo")}
+        placeholder={t("warehouses.eGWarehouseName")}
       />
       <Input
         id={`${uid}-f2`}
@@ -349,7 +349,7 @@ export default function WarehousesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={t("nav.warehouses")}
+        title={domain.terms.warehouses}
         description={`${t("listCommon.shownOf", { shown: filtered.length, total: warehouses.length, name: domain.terms.warehouses.toLowerCase() })}${bulkSelectMode && selectedWarehouses.size > 0 ? ` — ${t("listCommon.selected", { count: selectedWarehouses.size })}` : ""}`}
         actions={
           <>

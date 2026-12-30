@@ -181,7 +181,7 @@ export default function InsightsPage() {
                 aria-label={t("aiInsights.filterByInsightType")}
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="input w-44 text-xs"
+                className="input w-44"
               >
                 <option value="ALL">{t("aiInsights.allTypes")}</option>
                 <option value="OPTIMIZATION">{t("aiInsights.optimization")}</option>
@@ -192,7 +192,7 @@ export default function InsightsPage() {
                 aria-label={t("aiInsights.filterBySeverity")}
                 value={sevFilter}
                 onChange={(e) => setSevFilter(e.target.value)}
-                className="input w-36 text-xs"
+                className="input w-36"
               >
                 <option value="ALL">{t("aiInsights.allSeverity")}</option>
                 <option value="critical">{t("heatmap.critical")}</option>
