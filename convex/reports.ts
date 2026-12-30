@@ -14,6 +14,10 @@ export const getWarehouseReport = orgQuery({
   },
   handler: async (ctx, args) => {
     const t: CapState = { truncated: false };
+    // The same limits as the alerts and Settings, General
+    const org = await ctx.db.get(args.organizationId);
+    const warning = org?.capacityWarningPct ?? 85;
+    const critical = org?.capacityCriticalPct ?? 95;
     const warehouses = (await capped(ctx.db
       .query("warehouses")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId)), t)).filter((w) => ctx.canAccessWarehouse(w._id, "read"));
@@ -50,7 +54,7 @@ export const getWarehouseReport = orgQuery({
           utilizationPercent,
           totalAllocations,
           totalQuantityAllocated,
-          status: utilizationPercent > 90 ? "critical" : utilizationPercent > 70 ? "warning" : "healthy",
+          status: utilizationPercent >= critical ? "critical" : utilizationPercent >= warning ? "warning" : "healthy",
         };
       })
     );

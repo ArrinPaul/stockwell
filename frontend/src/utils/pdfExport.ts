@@ -334,15 +334,18 @@ export function exportValuationReportPDF(
     items: { name: string; quantity: number; unitCost: number; totalValue: number }[];
     resources: { name: string; stockQuantity: number; unitCost: number; totalValue: number }[];
   },
-  organization: string
+  organization: string,
+  currency = "USD"
 ) {
-  const row = (name: string, quantity: number, unitCost: number, value: number) => [name, quantity.toLocaleString(), unitCost.toFixed(2), value.toFixed(2)];
+  // The currency's letters, not its sign: the PDF font has no rupee sign
+  const money = (n: number) => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, currencyDisplay: "code" }).format(n);
+  const row = (name: string, quantity: number, unitCost: number, value: number) => [name, quantity.toLocaleString(), money(unitCost), money(value)];
   const headers = ["Name", "Quantity", "Unit cost", "Total value"];
   return exportToPDF({
     title: "Inventory Valuation",
     subtitle: data.method,
     organization,
-    summary: { "Total value": data.totalInventoryValue.toFixed(2) },
+    summary: { "Total value": money(data.totalInventoryValue) },
     sections: [
       { title: "Items", headers, rows: data.items.map((r) => row(r.name, r.quantity, r.unitCost, r.totalValue)) },
       { title: "Supplies", headers, rows: data.resources.map((r) => row(r.name, r.stockQuantity, r.unitCost, r.totalValue)) },

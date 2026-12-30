@@ -496,6 +496,7 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; flex-sh
     padding: 0 !important;
     margin: 0 !important;
   }
+  .report-track, .report-bar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .card {
     border: 1px solid #D1D5DB !important;
     break-inside: avoid;
