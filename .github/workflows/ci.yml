@@ -127,15 +127,15 @@ jobs:
       # The build gets fake secrets on purpose: the next step proves none of them reaches the public website files.
       - name: Checks, tests and build
         env:
-          JWT_PRIVATE_KEY: canary-7f3a91c2d4
-          RESEND_API_KEY: canary-7f3a91c2d4
-          CONVEX_DEPLOY_KEY: canary-7f3a91c2d4
-          VERCEL_TOKEN: canary-7f3a91c2d4
+          JWT_PRIVATE_KEY: canary-canary-canary
+          RESEND_API_KEY: canary-canary-canary
+          CONVEX_DEPLOY_KEY: canary-canary-canary
+          VERCEL_TOKEN: canary-canary-canary
         run: npm run verify:frontend
       - name: No secret reaches the website files
         run: |
           test -f frontend/dist/index.html
-          if grep -rqE "canary-7f3a91c2d4|BEGIN (RSA )?PRIVATE KEY-----[A-Za-z0-9+/]" frontend/dist; then
+          if grep -rqE "canary-canary-canary|BEGIN (RSA )?PRIVATE KEY-----[A-Za-z0-9+/]" frontend/dist; then
             echo "::error::A server secret is in the website files"; exit 1
           fi
 

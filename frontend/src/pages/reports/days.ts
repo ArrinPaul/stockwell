@@ -1,6 +1,7 @@
 /** Adds the days without any rows, as zero, so a chart over time keeps its gaps. Days are "YYYY-MM-DD", oldest first. */
 export function withEmptyDays(rows: { groupKey: string; totalQuantity: number }[]) {
-  if (rows.length < 2) return rows;
+  // Anything that is not a day would never reach the last one and freeze the page.
+  if (rows.length < 2 || !rows.every((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.groupKey))) return rows;
   const known = new Map(rows.map((r) => [r.groupKey, r]));
   const last = rows[rows.length - 1].groupKey;
   const out: typeof rows = [];
