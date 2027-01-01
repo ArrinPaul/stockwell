@@ -21,5 +21,8 @@
     "convex-test": "^0.0.76",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }
