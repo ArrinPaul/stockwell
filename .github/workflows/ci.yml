@@ -1,27 +1,31 @@
-name: CI
+name: Pipeline
 
-# The one workflow of this repo. Runs on every pull request (whatever branch it targets, so stacked
-# pull requests are checked too). Branch protection makes a pull request be up to date with master
-# before it merges, so the merged code is exactly what was tested: a push to master therefore runs
-# only the cheap scans and CodeQL (which GitHub needs on master to compare pull requests against),
-# not the build and browser tests a second time.
-# Branch protection should require ONE check: "CI gate" (see CONTRIBUTING.md).
+# The one workflow of this repo: two tracks, one gate, then the release.
 #
-# The checks run in three stages, and a stage starts only when the one before it passed:
-#   1. Cheap safety checks: secrets in code, vulnerable dependencies, new risky dependencies.
-#   2. verify: type check, lint, i18n, unit tests, build.
-#   3. Slow checks: security code scan (CodeQL), browser tests (demo and backend).
-# So a leaked secret stops the run before anything else is spent on it.
+#   Safety      secrets, vulnerable and new dependencies        CodeQL   security scan of the code
 #
-# Releasing is the same pipeline, not a second one. After the CI gate, two more stages exist:
-#   4. Deploy backend    Convex.   5. Deploy frontend    Vercel (after the backend, so it is never ahead of it).
-# They run only when you start this workflow by hand on master with "Deploy" ticked (Actions, CI, Run workflow),
-# and the production environment pauses for your approval first. On pushes and pull requests they show as skipped.
-# One-time setup and the order to follow: docs/RELEASING.md.
+#   FRONTEND track                                     BACKEND track
+#     1. checks         words, palette, lint, types,     1. checks   types and tests
+#                       build, no secret in the
+#                       website files, tests
+#     2. browser tests  every page, desktop and phone
+#
+#   CI gate     everything above passed. Branch protection requires this ONE check.
+#
+#   RELEASE (one after the other: the website calls the backend, so it must never be ahead of it)
+#     1. deploy backend (Convex)    2. live test    3. deploy website (Vercel)    4. live test, both together
+#
+# What runs when (one run each, never two for the same change):
+#   pull request      the checks. Nothing is deployed.
+#   push to master    Safety and CodeQL only: a pull request must be up to date with master to merge, so this
+#                     code already passed the rest. Then the release, if the repository variable AUTO_DEPLOY is "true".
+#   run by hand       every check, then the release if "deploy" is ticked (master only).
+# If the production environment has a required reviewer, each deploy waits for that approval.
+# A failed live test cannot undo a deploy. Setup and going back: docs/RELEASING.md.
 
 on:
   push:
-    branches: [master, main]
+    branches: [master]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -30,82 +34,48 @@ on:
         type: boolean
         default: false
 
-# A newer push to the same branch cancels the older run. A release run is never cancelled by a push.
+# A newer push to a pull request cancels its older run. Runs on master wait for each other, so a push never
+# stops a release halfway and two releases never overlap.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Type check, lint, i18n, tests, build
-    # Stage 2. dependency-review only runs on pull requests, so a skipped stage-1 job is fine, a failed one is not.
-    needs: [secret-scan, dependency-audit, dependency-review]
-    if: ${{ github.event_name != 'push' && !failure() && !cancelled() }}
+  # ═════════════ Safety ═════════════
+  safety:
+    name: Safety - secrets and dependencies
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Secrets in code or history
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: No .env or key files are tracked
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.pem$|\.key$' | grep -v '\.env\.example$' || true)
+          if [ -n "$bad" ]; then echo "::error::Tracked secret files: $bad"; exit 1; fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            frontend/package-lock.json
-      - run: npm ci
-      - run: npm run verify
-
-  demo-e2e:
-    name: Browser layout and interaction tests (demo mode)
-    # Fixture data, no backend or secrets needed.
-    needs: verify
-    # A skipped job earlier in the chain (dependency-review only runs on pull requests) must not skip this one.
-    if: ${{ github.event_name != 'push' && !failure() && !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - name: Known vulnerabilities (high and critical)
+        run: |
+          npm audit --audit-level=high
+          npm audit --audit-level=high --prefix frontend
+      - name: New dependencies
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            frontend/package-lock.json
-      - run: npm ci --prefix ..
-      # Browsers are cached by Playwright version; on a hit only the system libraries are installed.
-      - id: pw
-        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        id: pw-cache
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - run: npx playwright install --with-deps chromium
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-      - run: npx playwright install-deps chromium
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-      - run: npm run test:demo
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: failure()
-        with:
-          name: demo-e2e-report
-          path: |
-            frontend/playwright-report
-            frontend/test-results
-          retention-days: 7
+          fail-on-severity: high
 
   codeql:
-    name: Security code scan (CodeQL)
-    needs: verify
-    # A skipped job earlier in the chain (dependency-review only runs on pull requests) must not skip this one.
-    if: ${{ !failure() && !cancelled() }}
+    name: Safety - code scan (CodeQL)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -120,54 +90,60 @@ jobs:
           config-file: ./.github/codeql/codeql-config.yml
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
 
-  dependency-audit:
-    name: Dependency vulnerabilities (high and critical)
+  # ═════════════ BACKEND track ═════════════
+  backend-checks:
+    name: Backend 1 - checks
+    if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
-      - run: npm audit --audit-level=high
-      - run: npm audit --audit-level=high --prefix frontend
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+      - run: npm ci
+      - run: npm run verify:backend
 
-  secret-scan:
-    name: Secrets in code or history
+  # ═════════════ FRONTEND track ═════════════
+  frontend-checks:
+    name: Frontend 1 - checks
+    if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+      - run: npm ci
+      # The build gets fake secrets on purpose: the next step proves none of them reaches the public website files.
+      - name: Checks, tests and build
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JWT_PRIVATE_KEY: canary-7f3a91c2d4
+          RESEND_API_KEY: canary-7f3a91c2d4
+          CONVEX_DEPLOY_KEY: canary-7f3a91c2d4
+          VERCEL_TOKEN: canary-7f3a91c2d4
+        run: npm run verify:frontend
+      - name: No secret reaches the website files
+        run: |
+          test -f frontend/dist/index.html
+          if grep -rqE "canary-7f3a91c2d4|BEGIN (RSA )?PRIVATE KEY-----[A-Za-z0-9+/]" frontend/dist; then
+            echo "::error::A server secret is in the website files"; exit 1
+          fi
 
-  dependency-review:
-    name: New dependencies (pull requests only)
-    if: github.event_name == 'pull_request'
+  frontend-browser:
+    name: Frontend 2 - browser tests
+    needs: frontend-checks
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5
-        with:
-          fail-on-severity: high
-
-  # Advisory for now: these run the real-backend browser tests. Without
-  # E2E_TEST_EMAIL / E2E_TEST_PASSWORD secrets the account tests skip themselves.
-  # Move them into the gate once they have been green on GitHub for a while.
-  backend-e2e:
-    name: Browser tests against a backend (advisory)
-    needs: verify
-    # A skipped job earlier in the chain (dependency-review only runs on pull requests) must not skip this one.
-    if: ${{ github.event_name != 'push' && !failure() && !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    continue-on-error: true
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
@@ -193,19 +169,32 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit != 'true'
       - run: npx playwright install-deps chromium
         if: steps.pw-cache.outputs.cache-hit == 'true'
-      - run: npx playwright test
+      - name: Every page on sample data (no backend needed)
+        run: npm run test:demo
+      # Advisory: a failure here does not fail the pipeline. Without the E2E_TEST_* secrets the signed-in tests skip themselves.
+      - name: Against a backend (advisory)
+        continue-on-error: true
+        run: npx playwright test
         env:
           VITE_CONVEX_URL: ${{ secrets.VITE_CONVEX_URL || 'https://placeholder.convex.cloud' }}
           E2E_TEST_EMAIL: ${{ secrets.E2E_TEST_EMAIL }}
           E2E_TEST_PASSWORD: ${{ secrets.E2E_TEST_PASSWORD }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: browser-tests-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
 
-  # The single check that branch protection requires. It fails if any required job
-  # failed, was cancelled, or was skipped by mistake.
+  # ═════════════ GATE ═════════════
   gate:
     name: CI gate
     if: always()
-    needs: [secret-scan, dependency-audit, dependency-review, verify, codeql, demo-e2e]
+    needs: [safety, codeql, backend-checks, frontend-checks, frontend-browser]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Require every job to pass
         env:
@@ -214,28 +203,30 @@ jobs:
         run: |
           echo "$RESULTS" | python3 -c '
           import json, os, sys
-          needs = json.load(sys.stdin)
-          # Skipped on purpose: dependency-review outside pull requests; verify and demo-e2e on a push
-          # to master (that code already passed them in its pull request).
-          ok_skip = {"dependency-review"} | ({"verify", "demo-e2e"} if os.environ["EVENT"] == "push" else set())
-          bad = {k: v["result"] for k, v in needs.items()
-                 if v["result"] != "success" and not (k in ok_skip and v["result"] == "skipped")}
+          # On a push to master the two tracks are skipped on purpose (see the top of this file).
+          # Anywhere else a skip is a failure.
+          tracks = ("backend-", "frontend-")
+          push = os.environ["EVENT"] == "push"
+          bad = {k: v["result"] for k, v in json.load(sys.stdin).items() if v["result"] != "success"
+                 and not (push and v["result"] == "skipped" and k.startswith(tracks))}
           if bad:
-              print("Not green:", bad); sys.exit(1)
+              print("::error::Not green:", bad); sys.exit(1)
           print("All required checks passed")'
 
-  # ---- Release stages: same run, after the gate ----
-
+  # ═════════════ RELEASE ═════════════
   deploy-backend:
-    name: Deploy backend (Convex)
+    name: Release 1 - deploy backend (Convex)
     needs: gate
-    # The status functions matter: without them GitHub skips this job whenever any earlier job was skipped,
-    # and dependency-review is always skipped on a manual run.
-    if: ${{ !failure() && !cancelled() && needs.gate.result == 'success' && github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch' && inputs.deploy }}
+    # The status functions matter: without them GitHub skips this job whenever any earlier job was skipped.
+    if: >-
+      ${{ !failure() && !cancelled() && needs.gate.result == 'success' && github.ref == 'refs/heads/master' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'push' && vars.AUTO_DEPLOY == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The reviewer approval happens here, before any step below runs.
     environment: production
+    outputs:
+      backend_url: ${{ vars.CONVEX_SITE_URL }}
+      site_url: ${{ vars.SITE_URL }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -246,37 +237,44 @@ jobs:
             package-lock.json
             frontend/package-lock.json
       - run: npm ci
-      - name: Check the deploy key is set
+      # Everything the whole release needs is checked first, so it cannot stop halfway for a missing value.
+      - name: Check the production settings are filled in
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          CONVEX_SITE_URL: ${{ vars.CONVEX_SITE_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
         run: |
-          if [ -z "$CONVEX_DEPLOY_KEY" ]; then
-            echo "::error::CONVEX_DEPLOY_KEY is not set in the production environment (Settings, Environments, production)."
-            exit 1
+          missing=""
+          for v in CONVEX_DEPLOY_KEY VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID CONVEX_SITE_URL SITE_URL; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Not set in the production environment (Settings, Environments):$missing"; exit 1
           fi
       - name: Deploy Convex
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: npx convex deploy --yes
-      - name: Smoke test the live backend
-        env:
-          CONVEX_SITE_URL: ${{ vars.CONVEX_SITE_URL }}
-        run: |
-          if [ -z "$CONVEX_SITE_URL" ]; then
-            echo "::warning::CONVEX_SITE_URL is not set, so the live check was skipped. Set it as a variable of the production environment (https://<deployment>.convex.site)."
-            exit 0
-          fi
-          url="${CONVEX_SITE_URL%/}/.well-known/jwks.json"
-          echo "Probing $url"
-          body=$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$url")
-          echo "$body" | grep -q '"keys"' || { echo "::error::The sign-in keys are not published at $url. Check JWT_PRIVATE_KEY and SITE_URL on the production deployment."; exit 1; }
-          echo "Sign-in keys are published."
 
-  deploy-frontend:
-    name: Deploy frontend (Vercel)
-    # After the backend, so the new screens never go live ahead of the functions they call.
+  verify-backend:
+    name: Release 2 - live test of the backend
     needs: deploy-backend
     if: ${{ !failure() && !cancelled() && needs.deploy-backend.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: bash scripts/smoke-test.sh backend
+        env:
+          CONVEX_SITE_URL: ${{ needs.deploy-backend.outputs.backend_url }}
+
+  deploy-frontend:
+    name: Release 3 - deploy website (Vercel)
+    needs: verify-backend
+    if: ${{ !failure() && !cancelled() && needs.verify-backend.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
@@ -293,13 +291,6 @@ jobs:
             package-lock.json
             frontend/package-lock.json
       - run: npm ci
-      - name: Check the Vercel secrets are set
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          for v in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
-            if [ -z "${!v}" ]; then echo "::error::$v is not set in the production environment."; exit 1; fi
-          done
       - name: Pull production settings (VITE_CONVEX_URL lives in Vercel)
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -309,25 +300,19 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: npx --yes vercel@69.10.0 build --prod --token "$VERCEL_TOKEN"
       - name: Deploy
-        id: deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          url=$(npx --yes vercel@69.10.0 deploy --prebuilt --prod --token "$VERCEL_TOKEN")
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Deployed to $url"
-      - name: Smoke test the live site
+        run: npx --yes vercel@69.10.0 deploy --prebuilt --prod --token "$VERCEL_TOKEN"
+
+  verify-website:
+    name: Release 4 - live test, website and backend together
+    needs: [deploy-backend, deploy-frontend]
+    if: ${{ !failure() && !cancelled() && needs.deploy-frontend.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: bash scripts/smoke-test.sh all
         env:
-          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
-        run: |
-          curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --output /dev/null "$DEPLOY_URL"
-          echo "The site answers."
-      - name: Summary
-        env:
-          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
-        run: |
-          {
-            echo "### Released ${GITHUB_SHA::7}"
-            echo "- Backend (Convex) and frontend (Vercel) deployed: $DEPLOY_URL"
-            echo "- Sign in once on production. If the 'auth setup' screen appears, the key or SITE_URL is wrong."
-          } >> "$GITHUB_STEP_SUMMARY"
+          CONVEX_SITE_URL: ${{ needs.deploy-backend.outputs.backend_url }}
+          SITE_URL: ${{ needs.deploy-backend.outputs.site_url }}

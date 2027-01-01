@@ -212,16 +212,18 @@ Nothing goes straight to `master`: every change is a branch, a pull request and 
 
 ```mermaid
 flowchart LR
-  S["Safety checks<br/>secrets, dependencies"] --> V["verify<br/>types, lint, i18n, palette,<br/>tests, build"]
-  V --> D["Browser tests (demo mode)<br/>every page, light and dark,<br/>desktop and phone"]
-  V --> C["CodeQL"]
-  V -.-> B["Backend browser tests<br/>(advisory)"]
-  D --> G{{"CI gate"}}
-  C --> G
-  G --> M["Merge to master"]
-  G --> R{{"On request: your approval"}}
-  R --> DB["Deploy backend (Convex)"]
-  DB --> DF["Deploy frontend (Vercel)"]
+  subgraph Checks
+    S["Safety<br/>secrets, dependencies, CodeQL"]
+    B1["Backend 1<br/>types, tests"]
+    F1["Frontend 1<br/>words, palette, lint,<br/>types, build, tests"] --> F2["Frontend 2<br/>browser tests"]
+  end
+  S --> G{{"CI gate"}}
+  B1 --> G
+  F2 --> G
+  G --> R1["Release 1<br/>deploy backend<br/>(Convex)"]
+  R1 --> R2["Release 2<br/>live test"]
+  R2 --> R3["Release 3<br/>deploy website<br/>(Vercel)"]
+  R3 --> R4["Release 4<br/>live test, both together"]
 ```
 
 
@@ -260,7 +262,7 @@ docs/            Design, tenancy, webhooks and extension notes, plus docs/img (R
 
 ## Deploying
 
-Production releases are the last two stages of the same CI run, started by hand and gated by every check before them: see [docs/RELEASING.md](docs/RELEASING.md) for the pipeline and the one-time GitHub and Vercel setup.
+Production releases are the last four stages of the same pipeline, started by hand (or on every merge, if you switch that on) and gated by the checks before them: see [docs/RELEASING.md](docs/RELEASING.md) for the pipeline and the one-time GitHub and Vercel setup.
 
 Development and production use separate Convex deployments and separate `JWT_PRIVATE_KEY`s.
 
