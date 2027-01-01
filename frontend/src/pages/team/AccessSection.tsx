@@ -103,7 +103,7 @@ export default function AccessSection() {
                 required
                 value={wpUserId}
                 onChange={(e) => setWpUserId(e.target.value)}
-                className="input text-xs flex-1 min-w-[130px]"
+                className="input flex-1 min-w-[130px]"
                 aria-label={t("team.userForWarehousePermission")}
               >
                 <option value="">{t("team.selectTeammate")}</option>
@@ -117,7 +117,7 @@ export default function AccessSection() {
                 required
                 value={wpWarehouseId}
                 onChange={(e) => setWpWarehouseId(e.target.value)}
-                className="input text-xs flex-1 min-w-[130px]"
+                className="input flex-1 min-w-[130px]"
                 aria-label={t("team.warehouseForPermission")}
               >
                 <option value="">{t("team.selectWarehouse")}</option>

@@ -114,8 +114,7 @@ export function NewAllocationForm({ onClose, initialItemId = "" }: { onClose: ()
       <div>
         <label
           htmlFor={`${uid}-item`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("allocations.selectItem")}
         </label>
@@ -153,8 +152,7 @@ export function NewAllocationForm({ onClose, initialItemId = "" }: { onClose: ()
       <div>
         <label
           htmlFor={`${uid}-wh`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("allocations.selectWarehouse")}
         </label>
@@ -203,8 +201,7 @@ export function NewAllocationForm({ onClose, initialItemId = "" }: { onClose: ()
       <div>
         <label
           htmlFor={`${uid}-qty`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("allocations.quantity")}
         </label>
@@ -329,8 +326,7 @@ export function NewAllocationForm({ onClose, initialItemId = "" }: { onClose: ()
         <div>
           <label
             htmlFor={`${uid}-batch`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             {t("allocations.batchLotOptional")}
           </label>
@@ -346,8 +342,7 @@ export function NewAllocationForm({ onClose, initialItemId = "" }: { onClose: ()
         <div>
           <label
             htmlFor={`${uid}-exp`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             {t("allocations.expiryDateOptional")}
           </label>
@@ -365,8 +360,7 @@ export function NewAllocationForm({ onClose, initialItemId = "" }: { onClose: ()
         <div>
           <label
             htmlFor={`${uid}-bin`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             {t("allocations.storageBinZoneOptional")}
           </label>

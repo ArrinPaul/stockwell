@@ -80,13 +80,13 @@ export default function CategoriesSection() {
               maxLength={80}
               onChange={(e) => setCatName(e.target.value)}
               placeholder={t("team.categoryNameEGElectronics")}
-              className="input text-xs w-48"
+              className="input w-full sm:w-72"
               aria-label={t("team.categoryName")}
             />
             <select
               value={catParentId}
               onChange={(e) => setCatParentId(e.target.value)}
-              className="input text-xs w-44"
+              className="input w-44"
               aria-label={t("team.parentCategory")}
             >
               <option value="">{t("team.topLevelCategory")}</option>

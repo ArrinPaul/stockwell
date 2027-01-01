@@ -179,7 +179,7 @@ export default function BrandingSection({ embedded = false, onDirtyChange }: { e
             disabled={!isAdmin}
             aria-label={t("branding.hexLabel")}
             aria-invalid={!valid}
-            className="input w-28 font-mono text-xs"
+            className="input w-28 font-mono"
           />
           {color && (
             <Button type="button" variant="ghost" size="sm" disabled={!isAdmin} onClick={() => setColor("")}>
@@ -224,7 +224,7 @@ export default function BrandingSection({ embedded = false, onDirtyChange }: { e
           onChange={(e) => setTheme(e.target.value as ThemeChoice)}
           disabled={!isAdmin}
           aria-label={t("branding.theme")}
-          className="input text-xs w-64"
+          className="input w-64"
         >
           <option value="">{t("branding.themeDevice")}</option>
           <option value="light">{t("branding.themeLight")}</option>

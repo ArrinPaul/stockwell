@@ -32,6 +32,7 @@ i18n.use(initReactI18next).init({
   lng: getInitialLocale(),
   fallbackLng: "en",
   interpolation: { escapeValue: false },
+  react: { bindI18nStore: "added" }, // redraw when workspaceWords.ts swaps the names
 });
 
 export function setAppLocale(locale: SupportedLocale) {

@@ -126,16 +126,16 @@ export default function AuditLogPage() {
           delay={300}
           className="flex-1 min-w-48"
         />
-        <select className="input w-auto max-w-full text-sm" aria-label={t("auditLog.entity")} value={entityType} onChange={(e) => setEntityType(e.target.value)}>
+        <select className="input w-auto max-w-full" aria-label={t("auditLog.entity")} value={entityType} onChange={(e) => setEntityType(e.target.value)}>
           <option value="">{t("auditLog.everything")}</option>
           {ENTITY_TYPES.map((x) => <option key={x} value={x}>{humanKey(x)}</option>)}
         </select>
-        <select className="input w-auto max-w-full text-sm sm:max-w-64" aria-label={t("auditLog.performedBy")} value={performedBy} onChange={(e) => setPerformedBy(e.target.value)}>
+        <select className="input w-auto max-w-full sm:max-w-64" aria-label={t("auditLog.performedBy")} value={performedBy} onChange={(e) => setPerformedBy(e.target.value)}>
           <option value="">{t("auditLog.everyone")}</option>
           {(members ?? []).map((m) => <option key={m._id} value={m._id}>{m.name || m.email}</option>)}
         </select>
-        <input type="date" className="input w-auto text-sm" aria-label={t("reports.startDate")} value={from} onChange={(e) => setFrom(e.target.value)} />
-        <input type="date" className="input w-auto text-sm" aria-label={t("reports.endDate")} value={to} onChange={(e) => setTo(e.target.value)} />
+        <input type="date" className="input w-auto" aria-label={t("reports.startDate")} value={from} onChange={(e) => setFrom(e.target.value)} />
+        <input type="date" className="input w-auto" aria-label={t("reports.endDate")} value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
 
       {swapped && <p role="alert" className="text-sm text-[var(--status-danger-text)]">{t("reports.datesSwapped")}</p>}

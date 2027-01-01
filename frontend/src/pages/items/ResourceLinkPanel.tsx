@@ -65,7 +65,7 @@ export function ResourceLinkPanel({
                       step="any"
                       value={amount}
                       onChange={(e) => setAmounts((a) => ({ ...a, [cr.resourceId]: e.target.value }))}
-                      className="input w-20 text-xs"
+                      className="input w-20"
                       aria-label={t("items.amountOf", { name })}
                     />
                     {changed && (

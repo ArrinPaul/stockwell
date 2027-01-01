@@ -119,7 +119,7 @@ export default function CsvImportModal<T>({
         </div>
 
         <div>
-          <label htmlFor={`${uid}-file`} className="block text-xs font-medium mb-1.5 text-[var(--text-secondary)]">
+          <label htmlFor={`${uid}-file`} className="field-label">
             {t("csv.upload")}
           </label>
           <input
@@ -132,7 +132,7 @@ export default function CsvImportModal<T>({
         </div>
 
         <div>
-          <label htmlFor={`${uid}-paste`} className="block text-xs font-medium mb-1.5 text-[var(--text-secondary)]">
+          <label htmlFor={`${uid}-paste`} className="field-label">
             {t("csv.paste")}
           </label>
           <textarea
@@ -145,7 +145,7 @@ export default function CsvImportModal<T>({
               setSubmitError(null);
             }}
             placeholder={templateCsv}
-            className="input font-mono text-xs"
+            className="input font-mono"
           />
         </div>
 

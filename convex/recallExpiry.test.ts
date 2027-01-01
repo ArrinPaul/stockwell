@@ -77,6 +77,26 @@ describe("expiry", () => {
     expect(daysLeft(fifth, todayIn("not a zone", noonUtc))).toBe(0);
   });
 
+  it("makes a lot of a batch number typed while putting stock away, so a recall and a hold cover it", async () => {
+    const w = await world();
+    const put = (warehouseId: typeof w.bayA, batchNumber: string, quantity = 2, itemId = w.itemId) =>
+      w.m.mutation(api.allocations.allocateItemToWarehouse, { ...w.org, itemId, warehouseId, quantity, batchNumber, expiresAt: day(5) });
+    await put(w.bayA, "RICE-1");
+    await put(w.bayB, "rice-1", 3); // same batch, more of it, in another warehouse
+
+    const [found, ...others] = await w.m.query(api.lots.recallLookup, { ...w.org, lotNumber: "RICE-1" });
+    expect(others).toEqual([]);
+    expect(found.lot.quantity).toBe(5);
+    expect(found.locations.map((l) => l.quantity).sort()).toEqual([2, 3]);
+    const rows = (await w.m.query(api.lots.listByExpiry, w.org)).rows;
+    expect(rows.map((r) => [r.warehouseId, r.quantity]).sort()).toEqual([[w.bayA, 2], [w.bayB, 3]].sort());
+
+    const otherItem = await insertItem(w.t, w.a.orgId, { name: "Beans", quantity: 10 });
+    await expectConvexError(put(w.bayA, "RICE-1", 1, otherItem), /another item/);
+    await w.m.mutation(api.lots.updateLotStatus, { id: found.lot._id, status: "RECALLED" });
+    await expectConvexError(put(w.bayA, "RICE-1", 1), /RECALLED/);
+  });
+
   it("lists held lots and dated stock without a lot, hides other warehouses, and warns about lots not put away", async () => {
     const w = await world();
     await w.lot("OLD", 5, { expiresAt: day(-3), warehouseId: w.bayA });

@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { useState, useId } from "react";
+import { ChevronDown } from "lucide-react";
 import { CustomFieldsInput } from "../../components/CustomFieldsInput";
+import { MoneyInput } from "../../components/ui/MoneyInput";
 import type { CustomFieldDef } from "../../types";
 import type { FormData, CategoryOption, UnitOption } from "./shared";
 
@@ -43,6 +45,8 @@ export function ItemForm({
     unitCost: initial?.unitCost ?? "",
     customFields: initial?.customFields ?? {},
   });
+  // Fixed at opening, so the section does not fold itself while someone empties a box
+  const [hasExtras] = useState(() => !!(initial?.categoryId || initial?.parentItemId || initial?.variantSize || initial?.variantColour || initial?.baseUnitId || initial?.purchaseUnitId || initial?.salesUnitId));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -85,8 +89,7 @@ export function ItemForm({
       <div>
         <label
           htmlFor={`${uid}-f1`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("items.nameOf", { name: itemLabel ?? t("customFieldsPage.item") })} *
         </label>
@@ -96,7 +99,7 @@ export function ItemForm({
           value={form.name}
           onChange={(e) => set("name", e.target.value)}
           className={`input ${errors.name ? "input-error" : ""}`}
-          placeholder={t("items.eGHardRedWheat")}
+          placeholder={t("items.eGItemName")}
         />
         {errors.name && (
           <p
@@ -107,12 +110,11 @@ export function ItemForm({
           </p>
         )}
       </div>
-      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 gap-3">
         <div>
           <label
             htmlFor={`${uid}-sku`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             SKU
           </label>
@@ -128,8 +130,7 @@ export function ItemForm({
         <div>
           <label
             htmlFor={`${uid}-cat`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             {t("items.category")}
           </label>
@@ -138,15 +139,16 @@ export function ItemForm({
             maxLength={100}
             value={form.category}
             onChange={(e) => set("category", e.target.value)}
+            list={`${uid}-cats`}
             className="input"
-            placeholder={t("items.grainParts")}
+            placeholder={categories?.[0]?.name ?? t("items.eGCategory")}
           />
+          <datalist id={`${uid}-cats`}>{categories?.map((x) => <option key={x._id} value={x.name} />)}</datalist>
         </div>
         <div>
           <label
             htmlFor={`${uid}-unit`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             {t("items.unit")}
           </label>
@@ -161,15 +163,55 @@ export function ItemForm({
         </div>
       </div>
 
+      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
+      <div>
+        <label
+          htmlFor={`${uid}-f2`}
+          className="field-label"
+        >
+          {t("items.quantityUnits")}
+        </label>
+        <input
+          id={`${uid}-f2`}
+          required
+          type="number"
+          min={0}
+          step="any"
+          value={form.quantity}
+          onChange={(e) => set("quantity", e.target.value)}
+          className={`input ${errors.quantity ? "input-error" : ""}`}
+          placeholder={t("items.eG500")}
+        />
+        {errors.quantity && (
+          <p
+            role="alert"
+            className="mt-1 text-sm text-[var(--status-danger-text)]"
+          >
+            {errors.quantity}
+          </p>
+        )}
+      </div>
+      <div>
+        <label className="field-label" htmlFor={`${uid}-cost`}>{t("items.unitCost")}</label>
+        <MoneyInput id={`${uid}-cost`} value={form.unitCost} onChange={(e) => set("unitCost", e.target.value)} />
+      </div>
+      </div>
+
+      {/* The rest is only for some goods, so it stays folded until asked for */}
+      <details className="group" open={hasExtras}>
+        <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[13px] font-medium text-[var(--accent-text)] [&::-webkit-details-marker]:hidden">
+          <ChevronDown size={15} aria-hidden="true" className="-rotate-90 transition-transform group-open:rotate-0" />
+          {t("items.moreDetails")}
+        </summary>
+        <div className="mt-3 space-y-4">
       {((categories && categories.length > 0) ||
         (parentItems && parentItems.length > 0)) && (
-        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
           {categories && categories.length > 0 && (
             <div>
               <label
                 htmlFor={`${uid}-cat-id`}
-                className="block text-[13px] font-medium mb-1.5"
-                style={{ color: "var(--text-secondary)" }}
+                className="field-label"
               >
                 {t("items.categoryTree")}
               </label>
@@ -205,8 +247,7 @@ export function ItemForm({
             <div>
               <label
                 htmlFor={`${uid}-parent-item`}
-                className="block text-[13px] font-medium mb-1.5"
-                style={{ color: "var(--text-secondary)" }}
+                className="field-label"
               >
                 {t("items.variantOfParentItem")}
               </label>
@@ -231,12 +272,11 @@ export function ItemForm({
         </div>
       )}
 
-      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
         <div>
           <label
             htmlFor={`${uid}-var-size`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             {t("items.variantSize")}
           </label>
@@ -251,8 +291,7 @@ export function ItemForm({
         <div>
           <label
             htmlFor={`${uid}-var-colour`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
+            className="field-label"
           >
             {t("items.variantColourGrade")}
           </label>
@@ -267,12 +306,11 @@ export function ItemForm({
       </div>
 
       {units && units.length > 0 && (
-        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
             <label
               htmlFor={`${uid}-base-unit`}
-              className="block text-[13px] font-medium mb-1.5"
-              style={{ color: "var(--text-secondary)" }}
+              className="field-label"
             >
               {t("items.baseUnit")}
             </label>
@@ -301,8 +339,7 @@ export function ItemForm({
           <div>
             <label
               htmlFor={`${uid}-purchase-unit`}
-              className="block text-[13px] font-medium mb-1.5"
-              style={{ color: "var(--text-secondary)" }}
+              className="field-label"
             >
               {t("items.purchaseUnit")}
             </label>
@@ -323,8 +360,7 @@ export function ItemForm({
           <div>
             <label
               htmlFor={`${uid}-sales-unit`}
-              className="block text-[13px] font-medium mb-1.5"
-              style={{ color: "var(--text-secondary)" }}
+              className="field-label"
             >
               {t("items.salesUnit")}
             </label>
@@ -344,55 +380,8 @@ export function ItemForm({
           </div>
         </div>
       )}
-      <div>
-        <div>
-          <label
-            htmlFor={`${uid}-cost`}
-            className="block text-[13px] font-medium mb-1.5"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            {t("items.unitCost")}
-          </label>
-          <input
-            id={`${uid}-cost`}
-            type="number"
-            min={0}
-            step="any"
-            value={form.unitCost}
-            onChange={(e) => set("unitCost", e.target.value)}
-            className="input"
-            placeholder="0.00"
-          />
         </div>
-      </div>
-      <div>
-        <label
-          htmlFor={`${uid}-f2`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
-        >
-          {t("items.quantityUnits")}
-        </label>
-        <input
-          id={`${uid}-f2`}
-          required
-          type="number"
-          min={0}
-          step="any"
-          value={form.quantity}
-          onChange={(e) => set("quantity", e.target.value)}
-          className={`input ${errors.quantity ? "input-error" : ""}`}
-          placeholder={t("items.eG500")}
-        />
-        {errors.quantity && (
-          <p
-            role="alert"
-            className="mt-1 text-sm text-[var(--status-danger-text)]"
-          >
-            {errors.quantity}
-          </p>
-        )}
-      </div>
+      </details>
       <CustomFieldsInput
         defs={customFieldDefs ?? []}
         values={form.customFields ?? {}}

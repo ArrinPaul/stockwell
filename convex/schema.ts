@@ -39,6 +39,8 @@ export default defineSchema({
     createdAt: v.number(),
     expiresAt: v.number(),
     revokedAt: v.optional(v.number()),
+    // The session that took over when this one was renewed (see rotateSession).
+    replacedBy: v.optional(v.id("authSessions")),
   })
     .index("by_token_hash", ["refreshTokenHash"])
     .index("by_user", ["userId"])

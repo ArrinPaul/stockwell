@@ -205,7 +205,7 @@ export default function ResourcesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={t("nav.resources")}
+        title={domain.terms.resources}
         description={`${t("listCommon.shownOf", { shown: filtered.length, total: resources.length, name: domain.terms.resources.toLowerCase() })}${bulkSelectMode && selectedResources.size > 0 ? ` — ${t("listCommon.selected", { count: selectedResources.size })}` : ""}`}
         actions={
           <>
@@ -332,7 +332,7 @@ export default function ResourcesPage() {
         <EmptyState
           icon={<FlaskConical size={28} />}
           title={t("resources.noResourcesYet")}
-          description={canManage ? "Add fertilizers and pesticides to track stock." : "Ask an Admin or Manager to add resources."}
+          description={t(canManage ? "resources.emptyManage" : "resources.emptyAsk")}
           action={canManage ? <button onClick={() => setCreateOpen(true)} className="btn btn-primary"><Plus size={15} /> {t("resources.addResource")}</button> : undefined}
         />
       ) : (

@@ -49,6 +49,9 @@ export default function OnboardingPage() {
   const timezone = region.timezone ?? selectedOrganization?.timezone ?? browserTimeZone();
   const currency = region.currency ?? selectedOrganization?.currency ?? currencyFor(timezone);
   useEffect(() => {
+    window.scrollTo(0, 0); // in braces: newer browsers return a promise here, which React takes for a clean-up function
+  }, [step]);
+  useEffect(() => {
     try {
       localStorage.setItem(STEP_KEY, `${currentOrgId}:${step}`);
     } catch {
@@ -104,7 +107,7 @@ export default function OnboardingPage() {
               return (
                 <li key={s} aria-current={active ? "step" : undefined} className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm shrink-0 ${active ? "bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] font-medium" : "text-[var(--text-secondary)]"}`}>
                   <span className={`h-6 w-6 shrink-0 rounded-full border flex items-center justify-center text-xs transition-colors duration-200 ${done ? "bg-[var(--accent)] border-[var(--accent)]" : active ? "border-[var(--text-primary)]" : "border-[var(--border)]"}`}>
-                    {done ? <Check size={13} aria-hidden="true" /> : i + 1}
+                    {done ? <Check size={13} className="text-[var(--on-accent)]" aria-hidden="true" /> : i + 1}
                   </span>
                   <span className={active ? "" : "hidden sm:inline"}>{t(`onboarding.steps.${s}.name`)}</span>
                 </li>

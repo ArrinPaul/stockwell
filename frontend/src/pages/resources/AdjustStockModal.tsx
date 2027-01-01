@@ -30,8 +30,7 @@ export function AdjustStockModal({
       <div>
         <label
           htmlFor={`${uid}-f4`}
-          className="block text-[13px] font-medium mb-1.5"
-          style={{ color: "var(--text-secondary)" }}
+          className="field-label"
         >
           {t("resources.adjustmentAddDeduct")}
         </label>

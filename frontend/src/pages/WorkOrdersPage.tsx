@@ -229,7 +229,7 @@ export default function WorkOrdersPage() {
             aria-label={t("workOrders.inspectBomForItem")}
             value={bomItemId}
             onChange={(e) => setBomItemId(e.target.value)}
-            className="input text-xs w-64"
+            className="input w-64"
           >
             <option value="">{t("workOrders.selectToInspect", { item: domain.terms.item.toLowerCase() })}</option>
             {items.map((c) => (
@@ -431,7 +431,7 @@ export default function WorkOrdersPage() {
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor={`${uid}-wo-num`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-wo-num`} className="field-label">
                 {t("workOrders.workOrder")}
               </label>
               <input
@@ -444,7 +444,7 @@ export default function WorkOrdersPage() {
               />
             </div>
             <div>
-              <label htmlFor={`${uid}-wo-qty`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-wo-qty`} className="field-label">
                 {t("workOrders.targetQuantity")}
               </label>
               <input
@@ -462,7 +462,7 @@ export default function WorkOrdersPage() {
           </div>
 
           <div>
-            <label htmlFor={`${uid}-wo-item`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+            <label htmlFor={`${uid}-wo-item`} className="field-label">
               {t("workOrders.output2")} {domain.terms.item} *
             </label>
             <select
@@ -479,7 +479,7 @@ export default function WorkOrdersPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor={`${uid}-wo-wh`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-wo-wh`} className="field-label">
                 {t("workOrders.destination")} {domain.terms.warehouse}
               </label>
               <select
@@ -493,7 +493,7 @@ export default function WorkOrdersPage() {
               </select>
             </div>
             <div>
-              <label htmlFor={`${uid}-wo-notes`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-wo-notes`} className="field-label">
                 {t("cycleCounts.notes")}
               </label>
               <input
@@ -535,7 +535,7 @@ export default function WorkOrdersPage() {
               {t("workOrders.output")} <strong className="text-[var(--text-primary)]">{completeTarget.outputItemName}</strong> ({t("workOrders.target")}: {completeTarget.targetQuantity})
             </p>
             <div>
-              <label htmlFor={`${uid}-prod-qty`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-prod-qty`} className="field-label">
                 {t("workOrders.producedQuantity")}
               </label>
               <input

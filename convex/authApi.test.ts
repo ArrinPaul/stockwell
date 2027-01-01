@@ -32,7 +32,11 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 /** Emails leave in the background, so that the answer takes the same time for every address. */
-const mailed = () => new Promise((done) => setTimeout(done, 150));
+// Links are mailed by a background job: let it start, then wait until it is done.
+const mailed = async (t: TestConvex) => {
+  await new Promise((started) => setTimeout(started, 20));
+  await t.finishInProgressScheduledFunctions();
+};
 
 function tokenFromLink(link: string) {
   return new URL(link).searchParams.get("token")!;
@@ -40,7 +44,7 @@ function tokenFromLink(link: string) {
 
 async function signUpAndVerify(t: TestConvex, email = "nina@farm.test") {
   await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email, password: PASSWORD, name: "Nina Field" });
-  await mailed();
+  await mailed(t);
   await t.action(api.authApi.verifyEmail, { token: tokenFromLink(links[links.length - 1]) });
 }
 
@@ -75,9 +79,9 @@ describe("sign-up and email verification", () => {
     expect(users[0].emailVerifiedAt).toBeUndefined();
     expect(users[0].passwordHash).not.toContain(PASSWORD);
     expect(users[0].organizationId).toBeDefined();
-    await mailed();
+    await mailed(t);
     expect(links).toHaveLength(1);
-    await mailed();
+    await mailed(t);
     expect(links[0]).toMatch(/^https:\/\/app\.test\/verify-email\?token=/);
   });
 
@@ -92,7 +96,7 @@ describe("sign-up and email verification", () => {
   it("stores only a hash of the verification token", async () => {
     const t = newTest();
     await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email: "nina@farm.test", password: PASSWORD, name: "Nina" });
-    await mailed();
+    await mailed(t);
     const token = tokenFromLink(links[0]);
     const rows = await t.run(async (ctx) => ctx.db.query("authTokens").collect());
     expect(rows).toHaveLength(1);
@@ -124,7 +128,7 @@ describe("sign-up and email verification", () => {
       const email = "nina@farm.test";
       for (const password of [first, second]) await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email, password, name: "Nina" });
       await t.action(api.authApi.resendVerification, { email }); // asking for the email again must not bring one back
-      await mailed();
+      await mailed(t);
       const link = links[links.length - 1];
       expect(new URL(link).pathname).toBe("/reset-password");
       await t.action(api.authApi.resetPassword, { token: tokenFromLink(link), newPassword: "Chosen-by-owner-5" });
@@ -137,10 +141,10 @@ describe("sign-up and email verification", () => {
   it("finding 2: the first link (from the attacker's sign-up) stops working once the owner signs up", async () => {
     const t = newTest();
     await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email: "nina@farm.test", password: "Attacker-pass-77", name: "Nina" });
-    await mailed();
+    await mailed(t);
     const first = tokenFromLink(links[0]);
     await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email: "nina@farm.test", password: PASSWORD, name: "Nina" });
-    await mailed();
+    await mailed(t);
     await expectConvexError(t.action(api.authApi.verifyEmail, { token: first }), /invalid or has expired/);
   });
 
@@ -148,7 +152,7 @@ describe("sign-up and email verification", () => {
     const t = newTest();
     await signUpAndVerify(t);
     await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email: "nina@farm.test", password: "Attacker-pass-77", name: "X" });
-    await mailed();
+    await mailed(t);
     expect(links).toHaveLength(1); // no new link for a verified account
     await expectConvexError(t.action(api.authApi.signIn, { email: "nina@farm.test", password: "Attacker-pass-77" }), /./);
     expect((await t.action(api.authApi.signIn, { email: "nina@farm.test", password: PASSWORD })).accessToken).toBeTruthy();
@@ -157,7 +161,7 @@ describe("sign-up and email verification", () => {
   it("verification links work once and then fail", async () => {
     const t = newTest();
     await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email: "nina@farm.test", password: PASSWORD, name: "Nina" });
-    await mailed();
+    await mailed(t);
     const token = tokenFromLink(links[0]);
     await t.action(api.authApi.verifyEmail, { token });
     await expectConvexError(t.action(api.authApi.verifyEmail, { token }), /invalid or has expired/);
@@ -167,7 +171,7 @@ describe("sign-up and email verification", () => {
   it("rejects an expired verification link", async () => {
     const t = newTest();
     await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email: "nina@farm.test", password: PASSWORD, name: "Nina" });
-    await mailed();
+    await mailed(t);
     await t.run(async (ctx) => {
       for (const row of await ctx.db.query("authTokens").collect()) await ctx.db.patch(row._id, { expiresAt: Date.now() - 1 });
     });
@@ -179,7 +183,7 @@ describe("sign-up and email verification", () => {
     const t = newTest();
     const res = await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email: "nina@farm.test", password: PASSWORD, name: "Nina" });
     expect(res.status).toBe("ready");
-    await mailed();
+    await mailed(t);
     expect(links).toHaveLength(0);
     const tokens = await t.action(api.authApi.signIn, { email: "nina@farm.test", password: PASSWORD });
     expect(tokens.accessToken).toBeTruthy();
@@ -266,7 +270,7 @@ describe("sign-in", () => {
   it("junk tokens cannot block a real reset or verification for everyone else", async () => {
     const t = newTest();
     await t.action(api.authApi.signUp, { acceptedTerms: TERMS_VERSION, email: "nina@farm.test", password: PASSWORD, name: "Nina Field" });
-    await mailed();
+    await mailed(t);
     const verifyToken = tokenFromLink(links[links.length - 1]);
     for (let i = 0; i < 70; i++) {
       await expectConvexError(t.action(api.authApi.verifyEmail, { token: "junk-" + i }), /invalid or has expired/);
@@ -274,7 +278,7 @@ describe("sign-in", () => {
     }
     await t.action(api.authApi.verifyEmail, { token: verifyToken });
     await t.action(api.authApi.requestPasswordReset, { email: "nina@farm.test" });
-    await mailed();
+    await mailed(t);
     await t.action(api.authApi.resetPassword, { token: tokenFromLink(links[links.length - 1]), newPassword: "New-Tractor-77" });
   });
 
@@ -304,6 +308,7 @@ describe("refresh tokens and sessions", () => {
     const first = await t.action(api.authApi.signIn, { email: "nina@farm.test", password: PASSWORD });
     const second = await t.action(api.authApi.refresh, { refreshToken: first.refreshToken });
     expect(second.refreshToken).not.toBe(first.refreshToken);
+    await t.action(api.authApi.refresh, { refreshToken: second.refreshToken });
     await expectConvexError(t.action(api.authApi.refresh, { refreshToken: first.refreshToken }), /SESSION_EXPIRED/);
   });
 
@@ -312,8 +317,37 @@ describe("refresh tokens and sessions", () => {
     await signUpAndVerify(t);
     const first = await t.action(api.authApi.signIn, { email: "nina@farm.test", password: PASSWORD });
     const second = await t.action(api.authApi.refresh, { refreshToken: first.refreshToken });
+    const third = await t.action(api.authApi.refresh, { refreshToken: second.refreshToken });
     await expectConvexError(t.action(api.authApi.refresh, { refreshToken: first.refreshToken }), /SESSION_EXPIRED/); // replay
-    await expectConvexError(t.action(api.authApi.refresh, { refreshToken: second.refreshToken }), /SESSION_EXPIRED/);
+    await expectConvexError(t.action(api.authApi.refresh, { refreshToken: third.refreshToken }), /SESSION_EXPIRED/);
+  });
+
+  it("keeps the person signed in when a reload loses the renewed token, even twice", async () => {
+    const t = newTest();
+    await signUpAndVerify(t);
+    const first = await t.action(api.authApi.signIn, { email: "nina@farm.test", password: PASSWORD });
+    const lost = await t.action(api.authApi.refresh, { refreshToken: first.refreshToken });
+    await t.action(api.authApi.refresh, { refreshToken: first.refreshToken });
+    const kept = await t.action(api.authApi.refresh, { refreshToken: first.refreshToken });
+    const next = await t.action(api.authApi.refresh, { refreshToken: kept.refreshToken });
+    // The token nobody received was not lost after all: someone copied it, so everything ends.
+    await expectConvexError(t.action(api.authApi.refresh, { refreshToken: lost.refreshToken }), /SESSION_EXPIRED/);
+    await expectConvexError(t.action(api.authApi.refresh, { refreshToken: next.refreshToken }), /SESSION_EXPIRED/);
+  });
+
+  it("does not take back an old token after a while, or after signing out", async () => {
+    const t = newTest();
+    await signUpAndVerify(t);
+    const first = await t.action(api.authApi.signIn, { email: "nina@farm.test", password: PASSWORD });
+    await t.action(api.authApi.refresh, { refreshToken: first.refreshToken });
+    await t.run(async (ctx) => {
+      for (const s of await ctx.db.query("authSessions").collect()) if (s.revokedAt) await ctx.db.patch(s._id, { revokedAt: Date.now() - 11 * 60 * 1000 });
+    });
+    await expectConvexError(t.action(api.authApi.refresh, { refreshToken: first.refreshToken }), /SESSION_EXPIRED/);
+    const again = await t.action(api.authApi.signIn, { email: "nina@farm.test", password: PASSWORD });
+    const renewed = await t.action(api.authApi.refresh, { refreshToken: again.refreshToken });
+    await t.action(api.authApi.signOut, { refreshToken: renewed.refreshToken });
+    await expectConvexError(t.action(api.authApi.refresh, { refreshToken: again.refreshToken }), /SESSION_EXPIRED/);
   });
 
   it("rejects unknown and expired refresh tokens", async () => {
@@ -340,7 +374,7 @@ describe("password reset", () => {
   it("answers the same for unknown emails and sends no link", async () => {
     const t = newTest();
     await expect(t.action(api.authApi.requestPasswordReset, { email: "ghost@x.test" })).resolves.toEqual({ ok: true });
-    await mailed();
+    await mailed(t);
     expect(links).toHaveLength(0);
   });
 
@@ -349,9 +383,9 @@ describe("password reset", () => {
     await signUpAndVerify(t);
     const session = await t.action(api.authApi.signIn, { email: "nina@farm.test", password: PASSWORD });
     await t.action(api.authApi.requestPasswordReset, { email: "nina@farm.test" });
-    await mailed();
+    await mailed(t);
     const token = tokenFromLink(links[links.length - 1]);
-    await mailed();
+    await mailed(t);
     expect(links[links.length - 1]).toMatch(/\/reset-password\?token=/);
 
     await expectConvexError(t.action(api.authApi.resetPassword, { token, newPassword: "weak" }), /at least/);
@@ -372,7 +406,7 @@ describe("password reset", () => {
       return await ctx.db.insert("users", { email: "old@clerk.test", clerkId: "user_123", role: "ADMIN", organizationId: orgId, createdAt: now, updatedAt: now });
     });
     await t.action(api.authApi.requestPasswordReset, { email: "old@clerk.test" });
-    await mailed();
+    await mailed(t);
     await t.action(api.authApi.resetPassword, { token: tokenFromLink(links[0]), newPassword: PASSWORD });
     const res = await t.action(api.authApi.signIn, { email: "old@clerk.test", password: PASSWORD });
     expect(res.accessToken).toBeTruthy();
@@ -385,7 +419,7 @@ describe("password reset", () => {
     await signUpAndVerify(t);
     await t.action(api.authApi.requestPasswordReset, { email: "nina@farm.test" });
     await t.action(api.authApi.requestPasswordReset, { email: "nina@farm.test" });
-    await mailed();
+    await mailed(t);
     const [older, newer] = links.slice(-2).map(tokenFromLink);
     await expectConvexError(t.action(api.authApi.resetPassword, { token: older, newPassword: PASSWORD }), /invalid or has expired/);
     await t.action(api.authApi.resetPassword, { token: newer, newPassword: PASSWORD });
@@ -481,7 +515,7 @@ describe("change email", () => {
     await expectConvexError(me.action(api.authApi.requestEmailChange, { newEmail: "not-an-email", password: PASSWORD }), /valid email/);
 
     await me.action(api.authApi.requestEmailChange, { newEmail: "New@Farm.test", password: PASSWORD });
-    await mailed();
+    await mailed(t);
     const link = links[links.length - 1];
     expect(link).toContain("/confirm-email-change?token=");
     // Nothing changed yet.
@@ -502,10 +536,10 @@ describe("change email", () => {
     await signUpAndVerify(t, "omar@farm.test");
     const users = await t.run(async (ctx) => ctx.db.query("users").collect());
     const nina = users.find((u) => u.email === "nina@farm.test")!;
-    await mailed();
+    await mailed(t);
     const before = links.length;
     await t.withIdentity({ subject: nina._id }).action(api.authApi.requestEmailChange, { newEmail: "omar@farm.test", password: PASSWORD });
-    await mailed();
+    await mailed(t);
     expect(links.length).toBe(before); // same success response, but no email was issued
   });
 
@@ -515,11 +549,11 @@ describe("change email", () => {
     const user = (await t.run(async (ctx) => ctx.db.query("users").collect()))[0];
     // Someone who knows the old password asks to move the account to their own address...
     await t.withIdentity({ subject: user._id }).action(api.authApi.requestEmailChange, { newEmail: "thief@x.test", password: PASSWORD });
-    await mailed();
+    await mailed(t);
     const thiefLink = links[links.length - 1];
     // ...the owner resets the password, and the thief opens the link afterwards.
     await t.action(api.authApi.requestPasswordReset, { email: "nina@farm.test" });
-    await mailed();
+    await mailed(t);
     await t.action(api.authApi.resetPassword, { token: tokenFromLink(links[links.length - 1]), newPassword: "Harvest-9-barn" });
     await expectConvexError(t.action(api.authApi.confirmEmailChange, { token: tokenFromLink(thiefLink) }), /invalid or has expired/);
     expect((await t.run(async (ctx) => ctx.db.get(user._id)))?.email).toBe("nina@farm.test");
@@ -530,10 +564,10 @@ describe("change email", () => {
     await signUpAndVerify(t);
     const user = (await t.run(async (ctx) => ctx.db.query("users").collect()))[0];
     await t.action(api.authApi.requestPasswordReset, { email: "nina@farm.test" });
-    await mailed();
+    await mailed(t);
     const oldReset = links[links.length - 1];
     await t.withIdentity({ subject: user._id }).action(api.authApi.requestEmailChange, { newEmail: "new@farm.test", password: PASSWORD });
-    await mailed();
+    await mailed(t);
     await t.action(api.authApi.confirmEmailChange, { token: tokenFromLink(links[links.length - 1]) });
     await expectConvexError(
       t.action(api.authApi.resetPassword, { token: tokenFromLink(oldReset), newPassword: "Harvest-9-barn" }),

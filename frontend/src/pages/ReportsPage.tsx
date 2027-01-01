@@ -1,37 +1,28 @@
-import { nameAxis } from "../components/charts/axisName";
-import { formatDateTime } from "../i18n";
-import { SkeletonPage } from "../components/Skeleton";
-import i18n from "../i18n";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useQuery } from "convex/react";
+import { AlertCircle, Download, FileText, Printer } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { useOrganization } from "../contexts/OrganizationContext";
 import { getDomainConfig } from "../config/domain";
-import { formatCurrency } from "../config/i18n";
-import {
-    FileBarChart2, Download, Calendar, Warehouse,
-    GitMerge, FlaskConical, TrendingUp, TrendingDown, AlertCircle, FileText, Printer,
-} from "lucide-react";
-import { PageHeader, Button, KPI, Tabs } from "../components/ui";
-import {
-    BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-    CartesianGrid, Cell, LineChart, Line, Legend, PieChart, Pie,
-} from "recharts";
+import { formatDate, formatDateTime } from "../i18n";
+import { PageHeader, Button, Tabs } from "../components/ui";
+import { SkeletonChart, SkeletonTable } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { escapeCsvCell, localDay, triggerDownload } from "../utils/exportUtils";
+import { AllocationView, ItemView, OverviewView, Segmented, SupplyView, ValuationView, WarehouseView } from "./reports/views";
 
-type Tab = "dashboard" | "warehouse" | "allocation" | "resource" | "item" | "valuation";
-type GroupBy = "item" | "warehouse" | "date";
-type ValuationMethod = "FIFO" | "FEFO" | "WEIGHTED_AVG";
+export type Tab = "dashboard" | "warehouse" | "allocation" | "resource" | "item" | "valuation";
+export type GroupBy = "item" | "warehouse" | "date";
+export type ValuationMethod = "FIFO" | "FEFO" | "WEIGHTED_AVG";
 
-const COLORS = [
-    "var(--chart-1)",
-    "var(--chart-2)",
-    "var(--chart-3)",
-    "var(--chart-4)",
-    "var(--chart-5)",
-];
+const PERIODS = [7, 30, 90, 365];
+
+function daysAgo(n: number) {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return localDay(d);
+}
 
 function makeCSV(headers: string[], rows: string[][]) {
     return [headers, ...rows].map((r) => r.map(escapeCsvCell).join(",")).join("\n");
@@ -54,11 +45,7 @@ export default function ReportsPage() {
     const [groupBy, setGroupBy] = useState<GroupBy>("item");
 
     // Date range — default last 90 days
-    const [startDate, setStartDate] = useState(() => {
-        const d = new Date();
-        d.setDate(d.getDate() - 90);
-        return localDay(d);
-    });
+    const [startDate, setStartDate] = useState(() => daysAgo(90));
     const [endDate, setEndDate] = useState(() => localDay(new Date()));
 
     // From the start of the first day to the end of the last one, on this person's clock.
@@ -111,8 +98,6 @@ export default function ReportsPage() {
             }
             : "skip"
     );
-
-    const totalValuation = valuationReport?.totalInventoryValue ?? 0;
 
     // Export handlers
     function handleExport() {
@@ -207,7 +192,7 @@ export default function ReportsPage() {
                 pdf.exportDashboardSummaryPDF(dashboardSummary, orgName);
                 exported = true;
             } else if (tab === "valuation" && valuationReport) {
-                pdf.exportValuationReportPDF(valuationReport, orgName);
+                pdf.exportValuationReportPDF(valuationReport, orgName, selectedOrganization?.currency);
                 exported = true;
             }
             if (!exported) {
@@ -220,25 +205,19 @@ export default function ReportsPage() {
         }
     }
 
-    const tabs: { key: Tab; label: string; icon: typeof Warehouse }[] = [
-        { key: "dashboard", get label() { return i18n.t("nav.dashboard"); }, icon: FileBarChart2 },
-        { key: "warehouse", get label() { return i18n.t("nav.warehouses"); }, icon: Warehouse },
-        { key: "allocation", get label() { return i18n.t("nav.allocations"); }, icon: GitMerge },
-        { key: "resource", get label() { return i18n.t("nav.resources"); }, icon: FlaskConical },
-        { key: "item", get label() { return i18n.t("nav.items"); }, icon: TrendingUp },
-        { key: "valuation", get label() { return i18n.t("reports.valuation"); }, icon: FileText },
+    const tabs: { id: Tab; label: string }[] = [
+        { id: "dashboard", label: t("reports.overview") },
+        { id: "valuation", label: t("reports.valuation") },
+        { id: "warehouse", label: domain.terms.warehouses },
+        { id: "item", label: domain.terms.items },
+        { id: "resource", label: domain.terms.resources },
+        { id: "allocation", label: domain.terms.allocations },
     ];
-
-    const UTIL_COLOR = (pct: number) => pct > 95 ? "var(--chart-danger)" : pct > 80 ? "var(--chart-3)" : "var(--chart-1)";
-
-    // Loading states
-    const isLoading = !(rangeProblem && tab !== "dashboard" && tab !== "valuation") && (
-        (tab === "dashboard" && !dashboardSummary) ||
-        (tab === "warehouse" && !warehouseReport) ||
-        (tab === "allocation" && !allocationReport) ||
-        (tab === "resource" && !resourceReport) ||
-        (tab === "item" && !itemReport) ||
-        (tab === "valuation" && !valuationReport));
+    const hasDates = tab !== "dashboard" && tab !== "valuation";
+    const today = localDay(new Date());
+    const preset = endDate === today ? PERIODS.find((n) => startDate === daysAgo(n)) : undefined;
+    const report = { dashboard: dashboardSummary, warehouse: warehouseReport, allocation: allocationReport, resource: resourceReport, item: itemReport, valuation: valuationReport }[tab];
+    const problem = hasDates ? rangeProblem : null;
 
     if (!selectedOrganization) {
         return (
@@ -251,12 +230,6 @@ export default function ReportsPage() {
         );
     }
 
-    if (isLoading) {
-        return (
-            <SkeletonPage />
-        );
-    }
-
     return (
         <div className="space-y-5">
             <PageHeader
@@ -264,15 +237,15 @@ export default function ReportsPage() {
                 description={t("pageText.reportsSubtitle")}
                 actions={
                     <>
-                        <Button variant="secondary" onClick={() => window.print()}>
+                        <Button variant="secondary" onClick={() => window.print()} disabled={!report}>
                             <Printer size={14} aria-hidden="true" />
                             {t("reports.print")}
                         </Button>
-                        <Button variant="secondary" onClick={handleExportPDF}>
+                        <Button variant="secondary" onClick={handleExportPDF} disabled={!report}>
                             <FileText size={14} aria-hidden="true" />
                             {t("reports.exportPdf")}
                         </Button>
-                        <Button variant="primary" onClick={handleExport}>
+                        <Button variant="primary" onClick={handleExport} disabled={!report}>
                             <Download size={14} aria-hidden="true" />
                             {t("auditLog.exportCsv")}
                         </Button>
@@ -280,498 +253,60 @@ export default function ReportsPage() {
                 }
             />
 
-            {/* Tabs */}
             <div className="no-print">
-            <Tabs
-                ariaLabel={t("ui.reportTypes")}
-                value={tab}
-                onChange={setTab}
-                items={tabs.map(({ key, label, icon: Icon }) => ({ id: key, label, icon: <Icon size={14} aria-hidden="true" /> }))}
-            />
+                <Tabs ariaLabel={t("ui.reportTypes")} value={tab} onChange={setTab} items={tabs} />
             </div>
 
-            {/* Date Range + GroupBy for Allocation */}
-            {tab !== "dashboard" && (
-                <div className="no-print flex items-center justify-between flex-wrap gap-3">
-                    {tab !== "valuation" && <div className="flex flex-wrap items-center gap-2 text-sm">
-                        <Calendar size={15} style={{ color: "var(--text-muted)" }} />
-                        <input
-                            type="date"
-                            aria-label={t("reports.startDate")}
-                            value={startDate}
-                            onChange={(e) => setStartDate(e.target.value)}
-                            className="input text-sm w-auto min-w-0"
-                        />
-                        <span aria-hidden="true" style={{ color: "var(--text-muted)" }}>–</span>
-                        <input
-                            type="date"
-                            aria-label={t("reports.endDate")}
-                            value={endDate}
-                            onChange={(e) => setEndDate(e.target.value)}
-                            className="input text-sm w-auto min-w-0"
-                        />
-                    </div>}
+            {/* On paper the tabs and dates are hidden, so say what this report is */}
+            <p className="hidden print:block text-base font-semibold">
+                {selectedOrganization.name} · {tabs.find((x) => x.id === tab)?.label}
+                {hasDates && !problem && ` · ${formatDate(startTs)} – ${formatDate(endTs)}`}
+            </p>
 
-                    {tab === "allocation" && (
-                        <div className="flex items-center gap-2">
-                            <span className="text-[13px] font-medium" style={{ color: "var(--text-secondary)" }}>{t("reports.groupBy")}</span>
-                            {(["item", "warehouse", "date"] as GroupBy[]).map((g) => (
-                                <button
-                                    key={g}
-                                    type="button"
-                                    aria-pressed={groupBy === g}
-                                    onClick={() => setGroupBy(g)}
-                                    className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors capitalize ${groupBy === g
- ? "bg-[var(--ink)] text-[var(--surface)]"
-                                        : "bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] hover:bg-[var(--surface-hover)]"
-                                        }`}
-                                >
-                                    {g}
-                                </button>
-                            ))}
-                        </div>
-                    )}
+            {hasDates && (
+                <div className="no-print flex flex-wrap items-center gap-x-4 gap-y-3">
+                    <Segmented
+                        label={t("reports.period")}
+                        value={preset}
+                        options={PERIODS.map((n) => ({ id: n, label: n === 365 ? t("reports.oneYear") : t("reports.days", { count: n }) }))}
+                        onChange={(n) => {
+                            setStartDate(daysAgo(n));
+                            setEndDate(today);
+                        }}
+                    />
+                    <div className="flex items-center gap-2">
+                        <input type="date" aria-label={t("reports.startDate")} value={startDate} onChange={(e) => setStartDate(e.target.value)} className="input w-auto min-w-0" />
+                        <span aria-hidden="true" className="text-[var(--text-muted)]">–</span>
+                        <input type="date" aria-label={t("reports.endDate")} value={endDate} onChange={(e) => setEndDate(e.target.value)} className="input w-auto min-w-0" />
+                    </div>
                 </div>
             )}
 
-            {rangeProblem && tab !== "dashboard" && tab !== "valuation" && (
-                <p role="alert" className="text-sm text-[var(--status-danger-text)]">{rangeProblem}</p>
-            )}
+            {problem && <p role="alert" className="text-sm text-[var(--status-danger-text)]">{problem}</p>}
 
-            {[dashboardSummary, warehouseReport, allocationReport, resourceReport, itemReport, valuationReport].some((r) => r?.truncated) && (
+            {report?.truncated && (
                 <div role="status" className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3 text-xs text-[var(--text-secondary)]">
                     {t("reports.partial")}
                 </div>
             )}
 
-            {/* DASHBOARD TAB */}
-            {tab === "dashboard" && dashboardSummary && (
-                <>
-                    {/* Summary Cards */}
-                    <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1">
-                        <KPI label={t("reports.totalOf", { name: domain.terms.warehouses.toLowerCase() })} value={dashboardSummary.summary.totalWarehouses} icon={<Warehouse size={17} />} />
-                        <KPI label={t("reports.totalOf", { name: domain.terms.items.toLowerCase() })} value={dashboardSummary.summary.totalItems} icon={<TrendingUp size={17} />} />
-                        <KPI label={t("reports.totalOf", { name: domain.terms.allocations.toLowerCase() })} value={dashboardSummary.summary.totalAllocations} icon={<GitMerge size={17} />} />
-                        <KPI label={t("heatmap.avgUtilization")} value={`${Math.round(dashboardSummary.summary.avgUtilization)}%`} icon={<FileBarChart2 size={17} />} />
-                        <KPI label={t("reports.inventoryValuation")} value={formatCurrency(totalValuation, selectedOrganization)} icon={<TrendingUp size={17} />} />
-                    </div>
-
-                    {/* Warehouse Utilization Chart */}
-                    {dashboardSummary.warehouseUtilization && dashboardSummary.warehouseUtilization.length > 0 && (
-                        <div className="card p-6 min-w-0 overflow-hidden">
-                            <h2 className="font-display font-semibold text-[var(--text-primary)] mb-4 flex items-center gap-2">
-                                <Warehouse size={18} style={{ color: "var(--accent)" }} /> {t("dashboard.warehouseUtilization")}
-                            </h2>
-                            <ResponsiveContainer width="100%" height={260}>
-                                <BarChart data={dashboardSummary.warehouseUtilization} barSize={56} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
-                                    <XAxis dataKey="name" {...nameAxis} />
-                                    <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} tickFormatter={(v) => `${v}%`} />
-                                    <Tooltip formatter={(v) => [`${v}%`, "Utilization"]} />
-                                    <Bar dataKey="utilization" name="Utilization %" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                                        {dashboardSummary.warehouseUtilization.map((entry, i) => (
-                                            <Cell key={i} fill={UTIL_COLOR(entry.utilization)} />
-                                        ))}
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-                    )}
-
-                    {/* Resource Status */}
-                    {dashboardSummary.resourceStatus && (
-                        <div className="card overflow-hidden">
-                            <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center gap-2">
-                                <FlaskConical size={16} style={{ color: "var(--accent)" }} />
-                                <h2 className="font-display font-semibold text-sm text-[var(--text-primary)]">{t("reports.resourceStockBreakdown")}</h2>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--border)]">
-                                <div className="p-5 flex items-center justify-between">
-                                    <div className="flex items-center gap-2.5">
-                                        <span className="w-2.5 h-2.5 rounded-full" style={{ background: "var(--status-success-text)" }} />
-                                        <span className="text-sm font-medium text-[var(--text-secondary)]">{t("reports.inStock")}</span>
-                                    </div>
-                                    <span className="text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
-                                        {dashboardSummary.resourceStatus.inStock || 0}
-                                    </span>
-                                </div>
-                                <div className="p-5 flex items-center justify-between">
-                                    <div className="flex items-center gap-2.5">
-                                        <span className="w-2.5 h-2.5 rounded-full" style={{ background: "var(--status-warning-text)" }} />
-                                        <span className="text-sm font-medium text-[var(--text-secondary)]">{t("reports.lowStock")}</span>
-                                    </div>
-                                    <span className="text-2xl font-semibold tabular-nums text-[var(--status-warning-text)]">
-                                        {dashboardSummary.resourceStatus.lowStock || 0}
-                                    </span>
-                                </div>
-                                <div className="p-5 flex items-center justify-between">
-                                    <div className="flex items-center gap-2.5">
-                                        <span className="w-2.5 h-2.5 rounded-full" style={{ background: "var(--status-danger-text)" }} />
-                                        <span className="text-sm font-medium text-[var(--text-secondary)]">{t("reports.outOfStock")}</span>
-                                    </div>
-                                    <span className="text-2xl font-semibold tabular-nums text-[var(--status-danger-text)]">
-                                        {dashboardSummary.resourceStatus.outOfStock || 0}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </>
-            )}
-
-            {/* WAREHOUSE TAB */}
-            {tab === "warehouse" && warehouseReport && (
-                <>
-                    {/* Utilization Chart */}
-                    {warehouseReport.warehouses && warehouseReport.warehouses.length > 0 && (
-                        <div className="card p-6 min-w-0 overflow-hidden">
-                            <h2 className="font-display font-semibold text-[var(--text-primary)] mb-4">{t("reports.warehouseUtilization")}</h2>
-                            <ResponsiveContainer width="100%" height={250}>
-                                <BarChart data={warehouseReport.warehouses} barSize={40}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-                                    <XAxis dataKey="name" {...nameAxis} />
-                                    <YAxis tick={{ fontSize: 11 }} />
-                                    <Tooltip />
-                                    <Bar dataKey="utilizationPercent" name="Utilization %" radius={[4, 4, 0, 0]}>
-                                        {warehouseReport.warehouses.map((w, i) => (
-                                            <Cell key={i} fill={UTIL_COLOR(w.utilizationPercent)} />
-                                        ))}
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-                    )}
-
-                    {/* Warehouse Table */}
-                    <div className="card overflow-hidden">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr style={{ background: "var(--surface-hover)", borderBottom: "1px solid var(--border)" }}>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("allocationDetail.name")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("allocationDetail.location")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.totalCapacity")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.usedCapacity")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.utilization")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("allocationDetail.status")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("nav.allocations")}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {!warehouseReport.warehouses || warehouseReport.warehouses.length === 0 ? (
-                                    <tr><td colSpan={7} className="text-center py-10" style={{ color: "var(--text-muted)" }}>{t("reports.noWarehousesFound")}</td></tr>
-                                ) : warehouseReport.warehouses.map((w) => (
-                                    <tr key={w.warehouseId} className="table-row" style={{ borderBottom: "1px solid var(--border-light)" }}>
-                                        <td className="px-5 py-3 font-medium text-[var(--text-primary)]">{w.name}</td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-muted)" }}>{w.location}</td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{w.totalCapacity.toLocaleString()}</td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{w.usedCapacity.toLocaleString()}</td>
-                                        <td className="px-5 py-3">
-                                            <div className="flex items-center gap-2">
-                                                <div className="w-16 bg-[var(--surface-subtle)] rounded-full h-2">
-                                                    <div
-                                                        className="h-2 rounded-full"
-                                                        style={{ width: `${Math.min(w.utilizationPercent, 100)}%`, backgroundColor: UTIL_COLOR(w.utilizationPercent) }}
-                                                    />
-                                                </div>
-                                                <span className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>{w.utilizationPercent}%</span>
-                                            </div>
-                                        </td>
-                                        <td className="px-5 py-3">
-                                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${w.status === "critical" ? "bg-[var(--status-danger-bg)]  text-[var(--status-danger-text)] " : w.status === "warning" ? "bg-[var(--status-warning-bg)]  text-[var(--status-warning-text)] " : "bg-[var(--status-success-bg)]  text-[var(--status-success-text)] "
-                                                }`}>
-                                                {w.status}
-                                            </span>
-                                        </td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{w.totalAllocations}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </>
-            )}
-
-            {/* ALLOCATION TAB */}
-            {tab === "allocation" && allocationReport && (
-                <>
-                    {/* Trend Chart */}
-                    {allocationReport.groups && allocationReport.groups.length > 0 && (
-                        <div className="card p-6 min-w-0 overflow-hidden">
-                            <h2 className="font-display font-semibold text-[var(--text-primary)] mb-4">
-                                {t("reports.allocationTrendsGroupedBy")} {groupBy})
-                            </h2>
-                            <ResponsiveContainer width="100%" height={250}>
-                                <LineChart data={allocationReport.groups}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-                                    <XAxis dataKey="groupKey" {...nameAxis} />
-                                    <YAxis tick={{ fontSize: 11 }} />
-                                    <Tooltip />
-                                    <Legend />
-                                    <Line type="monotone" dataKey="totalQuantity" name="Total quantity" stroke="#7c3aed" strokeWidth={2} />
-                                    <Line type="monotone" dataKey="count" name="Count" stroke="#3b82f6" strokeWidth={2} />
-                                </LineChart>
-                            </ResponsiveContainer>
-                        </div>
-                    )}
-
-                    {/* Allocation Table */}
-                    <div className="card overflow-hidden">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr style={{ background: "var(--surface-hover)", borderBottom: "1px solid var(--border)" }}>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.group")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.count")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("allocationDetail.totalQuantity")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.avgQuantity")}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {!allocationReport.groups || allocationReport.groups.length === 0 ? (
-                                    <tr><td colSpan={4} className="text-center py-10" style={{ color: "var(--text-muted)" }}>{t("reports.noAllocationsInThisDate")}</td></tr>
-                                ) : allocationReport.groups.map((a, idx) => (
-                                    <tr key={idx} className="table-row" style={{ borderBottom: "1px solid var(--border-light)" }}>
-                                        <td className="px-5 py-3 font-medium text-[var(--text-primary)]">{a.groupKey}</td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{a.count}</td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{a.totalQuantity.toLocaleString()}</td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{a.avgQuantity.toFixed(2)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </>
-            )}
-
-            {/* RESOURCE TAB */}
-            {tab === "resource" && resourceReport && (
-                <>
-                    {/* Stock Chart */}
-                    {resourceReport.resources && resourceReport.resources.length > 0 && (
-                        <div className="card p-6 min-w-0 overflow-hidden">
-                            <h2 className="font-display font-semibold text-[var(--text-primary)] mb-4">{t("dashboard.resourceStockLevels")}</h2>
-                            <ResponsiveContainer width="100%" height={250}>
-                                <BarChart data={resourceReport.resources} barSize={40}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-                                    <XAxis dataKey="name" {...nameAxis} />
-                                    <YAxis tick={{ fontSize: 11 }} />
-                                    <Tooltip />
-                                    <Bar dataKey="currentStock" name="Current stock" radius={[4, 4, 0, 0]}>
-                                        {resourceReport.resources.map((r, i) => (
-                                            <Cell
-                                                key={i}
-                                                fill={r.currentStock === 0 ? "#dc2626" : r.currentStock < 50 ? "#d97706" : "#16a34a"}
-                                            />
-                                        ))}
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-                    )}
-
-                    {/* Resource Table with Depletion Warnings */}
-                    <div className="card overflow-hidden">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr style={{ background: "var(--surface-hover)", borderBottom: "1px solid var(--border)" }}>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("allocationDetail.name")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("customFieldsPage.type")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.currentStock")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("heatmap.totalUsed")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.avgDailyUsage")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.daysUntilDepletion")}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {!resourceReport.resources || resourceReport.resources.length === 0 ? (
-                                    <tr><td colSpan={6} className="text-center py-10" style={{ color: "var(--text-muted)" }}>{t("reports.noResourcesFound")}</td></tr>
-                                ) : resourceReport.resources.map((r) => (
-                                    <tr key={r.resourceId} className="table-row" style={{ borderBottom: "1px solid var(--border-light)" }}>
-                                        <td className="px-5 py-3 font-medium text-[var(--text-primary)]">{r.name}</td>
-                                        <td className="px-5 py-3">
-                                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${r.type === "FERTILIZER" ? "bg-[var(--status-success-bg)]  text-[var(--status-success-text)] " : "bg-[var(--status-warning-bg)]  text-[var(--status-warning-text)] "
-                                                }`}>
-                                                {r.type}
-                                            </span>
-                                        </td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{r.currentStock.toLocaleString()}</td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{r.totalUsed.toLocaleString()}</td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{r.avgDailyUsage.toFixed(2)}</td>
-                                        <td className="px-5 py-3">
-                                            {r.daysUntilDepletion !== null ? (
-                                                <div className="flex items-center gap-2">
-                                                    {r.daysUntilDepletion < 7 && (
-                                                        <AlertCircle className="text-[var(--status-danger-text)]" size={14} />
-                                                    )}
-                                                    <span className={r.daysUntilDepletion < 7 ? "text-[var(--status-danger-text)] font-medium" : ""}>
-                                                        {r.daysUntilDepletion} days
-                                                    </span>
-                                                </div>
-                                            ) : (
-                                                <span style={{ color: "var(--text-muted)" }}>{t("reports.nA")}</span>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </>
-            )}
-
-            {/* CROP TAB */}
-            {tab === "item" && itemReport && (
-                <>
-                    {/* Distribution Pie Chart */}
-                    {itemReport.items && itemReport.items.length > 0 && (
-                        <div className="card p-6 min-w-0 overflow-hidden">
-                            <h2 className="font-display font-semibold text-[var(--text-primary)] mb-4">{t("reports.itemDistribution")}</h2>
-                            <ResponsiveContainer width="100%" height={300}>
-                                <PieChart>
-                                    <Pie
-                                        data={itemReport.items}
-                                        dataKey="totalQuantity"
-                                        nameKey="name"
-                                        cx="50%"
-                                        cy="50%"
-                                        outerRadius={100}
-                                        label={({ name, value }: { name?: string; value?: number }) => `${name ?? ''}: ${value ?? 0}`}
-                                    >
-                                        {itemReport.items.map((_, index) => (
-                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip />
-                                    <Legend />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </div>
-                    )}
-
-                    {/* Item Table with Performance Metrics */}
-                    <div className="card overflow-hidden">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr style={{ background: "var(--surface-hover)", borderBottom: "1px solid var(--border)" }}>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("allocationDetail.name")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("allocationDetail.status")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("allocationDetail.totalQuantity")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("nav.allocations")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.allocationRate")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.resourcesUsed")}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {!itemReport.items || itemReport.items.length === 0 ? (
-                                    <tr><td colSpan={6} className="text-center py-10" style={{ color: "var(--text-muted)" }}>{t("reports.noItemsFound")}</td></tr>
-                                ) : itemReport.items.map((c) => (
-                                    <tr key={c.itemId} className="table-row" style={{ borderBottom: "1px solid var(--border-light)" }}>
-                                        <td className="px-5 py-3 font-medium text-[var(--text-primary)]">{c.name}</td>
-                                        <td className="px-5 py-3">
-                                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${c.status === "PLANTED" ? "bg-[var(--status-success-bg)]  text-[var(--status-success-text)] " :
-                                                c.status === "GROWING" ? "bg-[var(--status-info-bg)]  text-[var(--status-info-text)] " :
-                                                c.status === "HARVESTED" ? "bg-[var(--status-warning-bg)]  text-[var(--status-warning-text)] " :
-                                                    "bg-[var(--accent-subtle)] text-[var(--accent-text)]"
-                                                }`}>
-                                                {c.status}
-                                            </span>
-                                        </td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{c.totalQuantity.toLocaleString()}</td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{c.allocationCount}</td>
-                                        <td className="px-5 py-3">
-                                            <div className="flex items-center gap-2">
-                                                {c.allocationRate > 75 ? (
-                                                    <TrendingUp className="text-[var(--status-success-text)]" size={14} />
-                                                ) : c.allocationRate < 25 ? (
-                                                    <TrendingDown className="text-[var(--status-danger-text)]" size={14} />
-                                                ) : null}
-                                                <span>{c.allocationRate.toFixed(1)}%</span>
-                                            </div>
-                                        </td>
-                                        <td className="px-5 py-3" style={{ color: "var(--text-secondary)" }}>{c.resourceCount}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </>
-            )}
-
-            {/* VALUATION TAB */}
-            {tab === "valuation" && valuationReport && (
-                <div className="space-y-5">
-                    <div className="flex items-center justify-between gap-3 flex-wrap">
-                        <div className="text-xs text-[var(--text-muted)]">
-                            {t("reports.activeMethod")} <strong className="text-[var(--text-primary)]">{valuationReport.method}</strong>
-                        </div>
-                        <select
-                            value={valMethod}
-                            onChange={(e) => setValMethod(e.target.value as ValuationMethod | "DEFAULT")}
-                            className="input text-xs w-48"
-                            aria-label={t("reports.overrideValuationMethod")}
-                        >
-                            <option value="DEFAULT">{t("reports.organizationDefault")}</option>
-                            <option value="FIFO">FIFO</option>
-                            <option value="FEFO">FEFO</option>
-                            <option value="WEIGHTED_AVG">{t("reports.weightedAverage")}</option>
-                        </select>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <KPI label={`${domain.terms.items} Value`} value={formatCurrency(valuationReport.totalItemsValue, selectedOrganization)} />
-                        <KPI label={`${domain.terms.resources} Value`} value={formatCurrency(valuationReport.totalResourcesValue, selectedOrganization)} />
-                        <KPI label={t("reports.totalInventoryValue")} value={formatCurrency(valuationReport.totalInventoryValue, selectedOrganization)} />
-                    </div>
-                    <div className="card overflow-hidden">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr style={{ borderBottom: "1px solid var(--border)", background: "var(--surface-hover)" }}>
-                                    <th scope="col" className="text-left px-5 py-3 text-xs font-semibold " style={{ color: "var(--text-muted)" }}>{t("allocationDetail.name")}</th>
-                                    <th scope="col" className="text-left px-5 py-3 text-xs font-semibold " style={{ color: "var(--text-muted)" }}>{t("customFieldsPage.type")}</th>
-                                    <th scope="col" className="text-right px-5 py-3 text-xs font-semibold " style={{ color: "var(--text-muted)" }}>{t("salesOrders.qty")}</th>
-                                    <th scope="col" className="text-right px-5 py-3 text-xs font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.unitCost")}</th>
-                                    <th scope="col" className="text-right px-5 py-3 text-xs font-semibold " style={{ color: "var(--text-muted)" }}>{t("reports.totalValue")}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {valuationReport.items.map((row) => (
-                                    <tr key={row.itemId} className="table-row" style={{ borderBottom: "1px solid var(--border-light)" }}>
-                                        <td className="px-5 py-3 font-medium text-[var(--text-primary)]">{row.name}</td>
-                                        <td className="px-5 py-3 text-xs text-[var(--text-muted)]">{domain.terms.item}</td>
-                                        <td className="px-5 py-3 text-right tabular-nums">{row.quantity.toLocaleString()}</td>
-                                        <td className="px-5 py-3 text-right tabular-nums">{formatCurrency(row.unitCost, selectedOrganization)}</td>
-                                        <td className="px-5 py-3 text-right font-semibold tabular-nums">{formatCurrency(row.totalValue, selectedOrganization)}</td>
-                                    </tr>
-                                ))}
-                                {valuationReport.resources.map((row) => (
-                                    <tr key={row.resourceId} className="table-row" style={{ borderBottom: "1px solid var(--border-light)" }}>
-                                        <td className="px-5 py-3 font-medium text-[var(--text-primary)]">{row.name}</td>
-                                        <td className="px-5 py-3 text-xs text-[var(--text-muted)]">{domain.terms.resource}</td>
-                                        <td className="px-5 py-3 text-right tabular-nums">{row.stockQuantity.toLocaleString()}</td>
-                                        <td className="px-5 py-3 text-right tabular-nums">{formatCurrency(row.unitCost, selectedOrganization)}</td>
-                                        <td className="px-5 py-3 text-right font-semibold tabular-nums">{formatCurrency(row.totalValue, selectedOrganization)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+            {!report && !problem && (
+                <div className="space-y-5" aria-busy="true">
+                    <SkeletonChart />
+                    <SkeletonTable rows={4} cols={5} />
                 </div>
             )}
 
-            {/* Summary footer */}
-            <div className="card p-4">
-                <div className="flex items-center justify-between text-sm flex-wrap gap-2" style={{ color: "var(--text-muted)" }}>
-                    <span>
-                        {tab === "dashboard" && dashboardSummary && `${dashboardSummary.summary.totalWarehouses} ${domain.terms.warehouses.toLowerCase()}, ${dashboardSummary.summary.totalItems} ${domain.terms.items.toLowerCase()}`}
-                        {tab === "warehouse" && warehouseReport && `${warehouseReport.warehouses?.length || 0} ${domain.terms.warehouses.toLowerCase()}`}
-                        {tab === "allocation" && allocationReport && t("reports.groupCount", { count: allocationReport.groups?.length || 0 })}
-                        {tab === "resource" && resourceReport && `${resourceReport.resources?.length || 0} ${domain.terms.resources.toLowerCase()}`}
-                        {tab === "item" && itemReport && `${itemReport.items?.length || 0} ${domain.terms.items.toLowerCase()}`}
-                        {tab === "valuation" && valuationReport && `${valuationReport.items.length} ${domain.terms.items.toLowerCase()}, ${valuationReport.resources.length} ${domain.terms.resources.toLowerCase()} (${valuationReport.method})`}
-                    </span>
-                    <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                        {t("reports.reportGenerated")} {formatDateTime(openedAt, selectedOrganization?.timezone)}
-                    </span>
-                </div>
-            </div>
+            {tab === "dashboard" && dashboardSummary && <OverviewView data={dashboardSummary} valuation={valuationReport} org={selectedOrganization} onOpen={setTab} />}
+            {tab === "valuation" && valuationReport && <ValuationView data={valuationReport} org={selectedOrganization} method={valMethod} onMethod={setValMethod} />}
+            {tab === "warehouse" && warehouseReport && <WarehouseView data={warehouseReport} org={selectedOrganization} />}
+            {tab === "item" && itemReport && <ItemView data={itemReport} org={selectedOrganization} />}
+            {tab === "resource" && resourceReport && <SupplyView data={resourceReport} org={selectedOrganization} />}
+            {tab === "allocation" && allocationReport && <AllocationView data={allocationReport} org={selectedOrganization} groupBy={groupBy} onGroupBy={setGroupBy} />}
+
+            <p className="text-xs text-[var(--text-muted)]">
+                {t("reports.reportGenerated")} {formatDateTime(openedAt, selectedOrganization.timezone)}
+            </p>
         </div>
     );
 }

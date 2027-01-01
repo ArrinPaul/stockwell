@@ -280,7 +280,7 @@ export function PurchaseOrdersModal({
                             [po._id]: e.target.value,
                           }))
                         }
-                        className="input w-16 py-1 text-xs font-mono"
+                        className="input input-sm w-16 font-mono"
                         aria-label={t("resources.receiveFor", { name: po.resourceName })}
                       />
                       <button

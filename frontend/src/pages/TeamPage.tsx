@@ -77,7 +77,7 @@ export default function TeamPage({
       {mode === "team" && tab === "access" && <AccessSection />}
 
       {mode === "settings" && (
-        <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
           <nav
             aria-label={t("settings.sections")}
             className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible md:sticky md:top-20 md:self-start"

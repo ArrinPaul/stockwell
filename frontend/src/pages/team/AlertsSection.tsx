@@ -134,7 +134,7 @@ export default function AlertsSection() {
                         },
                       }))
                     }
-                    className="input text-xs w-24 py-1"
+                    className="input input-sm w-24"
                     aria-label={`${def.label} threshold`}
                   />
                   {canManage && (

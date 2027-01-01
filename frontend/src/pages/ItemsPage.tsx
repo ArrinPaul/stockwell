@@ -341,13 +341,13 @@ export default function ItemsPage() {
       {/* Summary Strip */}
       {items.length > 0 && (() => {
         const totalQty = items.reduce((s, c) => s + (c.quantity ?? 0), 0);
-        const readyCount = items.filter((c) => c.status === "HARVESTED" || c.status === "STORED" || c.status === "READY").length;
-        const readyQty = items.filter((c) => c.status === "HARVESTED" || c.status === "STORED" || c.status === "READY").reduce((s, c) => s + (c.quantity ?? 0), 0);
+        const storedQty = allocations.reduce((s, a) => s + a.allocatedQuantity, 0);
+        const storedCount = new Set(allocations.map((a) => a.itemId)).size;
         return (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
             <KPI label={t("items.trackedVarieties")} value={items.length} meta={t("listCommon.resourceLinks", { count: itemResources.length })} icon={<BookOpen size={17} />} />
             <KPI label={t("items.totalVolume")} value={t("listCommon.units", { count: totalQty, n: totalQty.toLocaleString() })} meta={t("listCommon.acrossStages")} icon={<Package size={17} />} />
-            <KPI label={t("items.harvestedStored")} value={t("listCommon.units", { count: readyQty, n: readyQty.toLocaleString() })} meta={t("listCommon.batchesInStock", { count: readyCount })} icon={<Warehouse size={17} />} />
+            <KPI label={t("items.inWarehouses")} value={t("listCommon.units", { count: storedQty, n: storedQty.toLocaleString() })} meta={t("items.putAwayOf", { count: storedCount, total: items.length })} icon={<Warehouse size={17} />} />
           </div>
         );
       })()}
@@ -412,9 +412,10 @@ export default function ItemsPage() {
                 </th>
               )}
               <th scope="col" className="text-left px-5 py-3.5 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("allocationDetail.name")}</th>
+              <th scope="col" className="text-left px-5 py-3.5 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("items.category")}</th>
               <th scope="col" className="text-left px-5 py-3.5 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("itemDetail.quantity")}</th>
               <th scope="col" className="text-left px-5 py-3.5 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("allocationDetail.status")}</th>
-              <th scope="col" className="text-left px-5 py-3.5 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("nav.resources")}</th>
+              <th scope="col" className="text-left px-5 py-3.5 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>{t("items.partsUsed")}</th>
               {listCustomFields.map((f) => (
                 <th key={f._id} scope="col" className="text-left px-5 py-3.5 text-[12px] font-semibold " style={{ color: "var(--text-muted)" }}>
                   {f.name}
@@ -426,7 +427,7 @@ export default function ItemsPage() {
           </thead>
           <tbody>
             {paginatedData.items.length === 0 && (
-              <tr><td colSpan={bulkSelectMode ? 7 : 6} className="text-center py-10" style={{ color: "var(--text-muted)" }}>{t("items.noItemsMatchYourFilters")}</td></tr>
+              <tr><td colSpan={(bulkSelectMode ? 8 : 7) + listCustomFields.length} className="text-center py-10" style={{ color: "var(--text-muted)" }}>{t("items.noItemsMatchYourFilters")}</td></tr>
             )}
             {paginatedData.items.map((c) => {
               const linkedCount = itemResources.filter((cr) => cr.itemId === c._id).length;
@@ -448,7 +449,9 @@ export default function ItemsPage() {
                   )}
                   <td className="px-5 py-4 font-medium" style={{ color: "var(--text-primary)" }}>
                     <button onClick={() => navigate(`/items/${c._id}`)} className="text-[var(--text-primary)] font-medium hover:underline">{c.name}</button>
+                    {c.sku && <span className="block text-xs font-normal text-[var(--text-muted)]">{c.sku}</span>}
                   </td>
+                  <td className="px-5 py-4 text-[var(--text-secondary)]">{c.category || "—"}</td>
                   <td className="px-5 py-4 tabular-nums" style={{ color: (c.quantity ?? 0) <= 0 ? "var(--status-danger-text)" : "var(--text-secondary)", fontWeight: (c.quantity ?? 0) <= 0 ? 500 : undefined }}>{t("listCommon.units", { count: c.quantity ?? 0, n: (c.quantity ?? 0).toLocaleString() })}</td>
                   <td className="px-5 py-4">
                     <div className="group relative inline-block">
@@ -472,13 +475,14 @@ export default function ItemsPage() {
                   <td className="px-5 py-4">
                     <button
                       onClick={() => setResourcesTarget(c)}
-                      className={`text-xs hover:underline ${
+                      aria-label={t("items.linkPartsTo", { name: c.name })}
+                      className={`text-xs underline-offset-2 hover:underline ${
  linkedCount > 0
                           ? "text-[var(--accent-text)] font-medium"
-                          : "text-[var(--text-muted)]"
+                          : "text-[var(--text-secondary)] underline decoration-[var(--border-strong)]"
                       }`}
                     >
-                      {linkedCount > 0 ? t("listCommon.linked", { count: linkedCount }) : <span aria-label={t("listCommon.linked", { count: 0 })}>—</span>}
+                      {linkedCount > 0 ? t("listCommon.linked", { count: linkedCount }) : t("items.linkParts")}
                     </button>
                   </td>
                   {listCustomFields.map((f) => (

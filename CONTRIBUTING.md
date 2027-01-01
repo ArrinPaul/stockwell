@@ -10,15 +10,15 @@ Nothing goes straight to `master`. Every change is a branch, a pull request, and
 5. Wait for **CI gate** to go green, get the review, then squash-merge.
 
 ## What the checks do
-- **verify**: types, lint, i18n gate, palette sync, all backend and unit tests, production build.
-- **demo-e2e**: opens every page in a real browser, light and dark, desktop and phone (fixture data, no secrets).
-- **dependency-audit**: fails on any high or critical known vulnerability in either `package-lock.json`.
-- **secret-scan**: fails if a key or token appears anywhere in the code or its history.
-- **dependency-review**: on pull requests, flags newly added vulnerable packages.
-- **codeql**: scans the TypeScript for security bugs. Part of the same CI workflow; there is no second workflow.
-- On a push to master only the scans and CodeQL run: the merged code already passed every check in its pull request.
-- **backend-e2e** is advisory (not required) until it has been green on GitHub for a while.
-- **CI gate** is the single required check. It is red if any required job is red or was skipped by mistake.
+One workflow, `ci.yml`, one run per change.
+- **Safety - secrets and dependencies**: fails on a key or token anywhere in the code or its history, on a high or critical known vulnerability, and on a newly added vulnerable package.
+- **Safety - code scan (CodeQL)**: scans the TypeScript for security bugs.
+- **Backend 1**: types and tests of `convex/` (`npm run verify:backend`).
+- **Frontend 1**: words, palette, lint, types, build and tests of `frontend/` (`npm run verify:frontend`), then proves no server secret is in the website files.
+- **Frontend 2**: opens every page in a real browser, light and dark, desktop and phone (sample data, no secrets). The tests against a backend run in the same job and are advisory: they never turn it red.
+- **CI gate** is the single required check. It is red if any job above is red or was skipped by mistake.
+- On a push to master only the two Safety jobs run: the merged code already passed the rest in its pull request.
+- **Release 1 to 4** deploy and test the live app. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## One-time GitHub setup (Settings of the repo)
 Branch protection:

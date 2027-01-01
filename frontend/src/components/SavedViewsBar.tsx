@@ -120,7 +120,7 @@ export function SavedViewsBar({ entity, currentView, onApplyView }: SavedViewsBa
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("views.name")}
-            className="input text-xs py-1 w-36"
+            className="input input-sm w-36"
           />
           <label className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
             <input

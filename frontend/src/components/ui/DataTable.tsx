@@ -69,7 +69,7 @@ export function DataTable<T>({
 
   return (
     <div className="card overflow-hidden">
-      <div className="overflow-x-auto max-h-[68vh]">
+      <div className="overflow-x-auto sm:max-h-[68vh] print:max-h-none print:overflow-visible">
         <table className="w-full text-sm text-left border-collapse">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead
@@ -84,6 +84,7 @@ export function DataTable<T>({
                   <th
                     key={col.key}
                     scope="col"
+                    aria-sort={isSorted ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
                     className={`px-4 py-2.5 text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap ${
  alignRight ? "text-right" : "text-left"
                     } ${col.className ?? ""}`}
@@ -104,7 +105,7 @@ export function DataTable<T>({
                             <ArrowDown size={13} aria-hidden="true" />
                           )
                         ) : (
-                          <ArrowUpDown size={13} className="opacity-45" aria-hidden="true" />
+                          <ArrowUpDown size={13} className="opacity-45 print:hidden" aria-hidden="true" />
                         )}
                       </button>
                     ) : (

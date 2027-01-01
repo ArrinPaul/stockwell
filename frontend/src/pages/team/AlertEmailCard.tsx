@@ -59,13 +59,13 @@ export default function AlertEmailCard() {
       </div>
       <form onSubmit={save} className="p-5 space-y-4">
         <p className="text-xs text-[var(--text-secondary)]">{t("alertEmail.help")}</p>
-        <label className="block text-xs text-[var(--text-secondary)]">
+        <label className="field-label">
           {t("alertEmail.address")}
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="input mt-1 w-full max-w-sm"
+            className="input mt-1.5 block max-w-sm"
           />
         </label>
         <label className="flex items-center gap-2 text-xs text-[var(--text-primary)]">

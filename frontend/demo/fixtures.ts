@@ -37,8 +37,17 @@ export const auditLogs = ["created item", "allocated stock", "adjusted count", "
 
 const dashboardSummary = {
   summary: { totalWarehouses: 3, totalItems: 10, totalAllocations: 6, avgUtilization: 73.4 },
-  warehouseUtilization: warehouses.map((w) => ({ name: w.name, utilization: Math.round((w.usedCapacity / w.totalCapacity) * 100) })),
+  warehouseUtilization: warehouses.map((w) => ({ id: w._id, name: w.name, utilization: Math.round((w.usedCapacity / w.totalCapacity) * 100) })),
   resourceStatus: { inStock: 1, lowStock: 2, outOfStock: 0 },
+};
+
+const valuedItems = items.map((i) => ({ itemId: i._id, name: i.name, quantity: i.quantity, unitCost: i.unitCost, totalValue: i.quantity * i.unitCost }));
+const valuedResources = resources.map((r) => ({ resourceId: r._id, name: r.name, stockQuantity: r.stockQuantity, unitCost: r.unitCost, totalValue: r.stockQuantity * r.unitCost }));
+const totalItemsValue = valuedItems.reduce((sum, r) => sum + r.totalValue, 0);
+const totalResourcesValue = valuedResources.reduce((sum, r) => sum + r.totalValue, 0);
+const valuation = {
+  method: "FIFO", items: valuedItems, resources: valuedResources, totalItemsValue, totalResourcesValue,
+  totalInventoryValue: totalItemsValue + totalResourcesValue, truncated: false,
 };
 
 export const byFunction: Record<string, unknown> = {
@@ -85,5 +94,6 @@ export const byFunction: Record<string, unknown> = {
     { _id: "e1", action: "CREATE_ITEM", entityType: "item", entityId: "i0", performedByName: "Asha Verma", timestamp: now - 40 * day, details: { name: "Bearing 6204" } },
   ],
   "reports:getDashboardSummary": dashboardSummary,
+  "reports:getValuationReport": valuation,
   "users:listUsers": [user, { _id: "u2", email: "ravi@demo.example", name: "Ravi Nair", role: "MANAGER", organizationId: ORG, createdAt: now - 40 * day }, { _id: "u3", email: "meera@demo.example", name: "Meera Shah", role: "OPERATOR", organizationId: ORG, createdAt: now - 12 * day }],
 };

@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
+interface ActionMenuProps {
+  /** The button's words, or its name for screen readers when `trigger` draws it. */
+  label: string;
+  children: ReactNode;
+  trigger?: ReactNode;
+  triggerClassName?: string;
+  /** Opens above the button, for one at the bottom of the screen. */
+  up?: boolean;
+}
+
 /** A button that opens a small menu of secondary actions. */
-export function ActionMenu({ label, children }: { label: string; children: ReactNode }) {
+export function ActionMenu({ label, children, trigger, triggerClassName = "btn btn-secondary px-3.5 py-2 text-sm", up }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -26,19 +36,19 @@ export function ActionMenu({ label, children }: { label: string; children: React
     <div ref={ref} className="relative">
       <button
         type="button"
-        className="btn btn-secondary px-3.5 py-2 text-sm"
+        className={triggerClassName}
+        aria-label={trigger ? label : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        {label}
-        <ChevronDown size={14} aria-hidden="true" />
+        {trigger ?? <>{label}<ChevronDown size={14} aria-hidden="true" /></>}
       </button>
       {open && (
         <div
           role="menu"
           onClick={() => setOpen(false)}
-          className="absolute left-0 top-full mt-1.5 z-30 min-w-[11rem] p-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)]"
+          className={`absolute left-0 ${up ? "bottom-full mb-1.5 w-full min-w-[13rem]" : "top-full mt-1.5 min-w-[11rem]"} z-30 p-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)]`}
           style={{ boxShadow: "var(--shadow-md)" }}
         >
           {children}

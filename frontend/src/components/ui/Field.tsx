@@ -11,10 +11,10 @@ interface FieldProps {
 
 export function Field({ label, htmlFor, required, hint, error, children }: FieldProps) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <label
         htmlFor={htmlFor}
-        className="block text-xs font-medium text-[var(--text-secondary)]"
+        className="field-label"
       >
         {label}
         {required && (

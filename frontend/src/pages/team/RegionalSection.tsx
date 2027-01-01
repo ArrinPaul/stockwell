@@ -57,7 +57,7 @@ export default function RegionalSection() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className={label}>
           <span>{t("team.organizationLanguage")}</span>
-          <select value={shown.locale} onChange={(e) => setDraft((d) => ({ ...d, locale: e.target.value }))} className="input text-xs w-full">
+          <select value={shown.locale} onChange={(e) => setDraft((d) => ({ ...d, locale: e.target.value }))} className="input w-full">
             {LANGUAGES.map(([code, name]) => (
               <option key={code} value={code}>
                 {name}
@@ -67,7 +67,7 @@ export default function RegionalSection() {
         </label>
         <label className={label}>
           <span>{t("team.organizationCurrency")}</span>
-          <select value={shown.currency} onChange={(e) => setDraft((d) => ({ ...d, currency: e.target.value }))} className="input text-xs w-full">
+          <select value={shown.currency} onChange={(e) => setDraft((d) => ({ ...d, currency: e.target.value }))} className="input w-full">
             {CURRENCIES.map((c) => (
               <option key={c} value={c}>
                 {currencyLabel(c)}
@@ -77,7 +77,7 @@ export default function RegionalSection() {
         </label>
         <label className={label}>
           <span>{t("team.organizationTimezone")}</span>
-          <select value={shown.timezone} onChange={(e) => setDraft((d) => ({ ...d, timezone: e.target.value }))} className="input text-xs w-full">
+          <select value={shown.timezone} onChange={(e) => setDraft((d) => ({ ...d, timezone: e.target.value }))} className="input w-full">
             {timeZones(saved.timezone).map((z) => (
               <option key={z}>{z}</option>
             ))}
@@ -88,7 +88,7 @@ export default function RegionalSection() {
           <select
             value={shown.valuationMethod}
             onChange={(e) => setDraft((d) => ({ ...d, valuationMethod: e.target.value as Regional["valuationMethod"] }))}
-            className="input text-xs w-full"
+            className="input w-full"
           >
             <option value="FIFO">{t("team.valuationFifo")}</option>
             <option value="FEFO">{t("team.valuationFefo")}</option>

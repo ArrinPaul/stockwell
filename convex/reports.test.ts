@@ -18,6 +18,15 @@ function expectKeys(obj: object, keys: string[]) {
 
 // Keys read by frontend/src/pages/ReportsPage.tsx and frontend/src/utils/pdfExport.ts
 describe("report shapes used by the frontend", () => {
+  it("getWarehouseReport warns at the levels set in Settings", async () => {
+    const { t, a } = await seedWorld();
+    await insertWarehouse(t, a.orgId, { name: "Bay", totalCapacity: 100, usedCapacity: 90 });
+    const status = async () => (await a.as.OPERATOR.query(api.reports.getWarehouseReport, { organizationId: a.orgId })).warehouses.find((w) => w.name === "Bay")?.status;
+    expect(await status()).toBe("warning");
+    await a.as.ADMIN.mutation(api.organizations.updateOrganization, { id: a.orgId, capacityWarningPct: 91, capacityCriticalPct: 99 });
+    expect(await status()).toBe("healthy");
+  });
+
   it("getWarehouseReport", async () => {
     const w = await world();
     const r = await w.a.as.OPERATOR.query(api.reports.getWarehouseReport, { organizationId: w.a.orgId });

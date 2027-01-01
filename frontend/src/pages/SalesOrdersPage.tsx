@@ -444,7 +444,7 @@ export default function SalesOrdersPage() {
         <form onSubmit={handleCreateOrder} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor={`${uid}-so-num`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-so-num`} className="field-label">
                 {t("salesOrders.orderNumber")}
               </label>
               <input
@@ -457,7 +457,7 @@ export default function SalesOrdersPage() {
               />
             </div>
             <div>
-              <label htmlFor={`${uid}-cust`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-cust`} className="field-label">
                 {t("salesOrders.customerName")}
               </label>
               <input
@@ -473,7 +473,7 @@ export default function SalesOrdersPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor={`${uid}-email`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-email`} className="field-label">
                 {t("salesOrders.customerEmail")}
               </label>
               <input
@@ -486,7 +486,7 @@ export default function SalesOrdersPage() {
               />
             </div>
             <div>
-              <label htmlFor={`${uid}-notes`} className="block text-[13px] font-medium mb-1.5 text-[var(--text-secondary)]">
+              <label htmlFor={`${uid}-notes`} className="field-label">
                 {t("cycleCounts.notes")}
               </label>
               <input
@@ -534,7 +534,7 @@ export default function SalesOrdersPage() {
                         const val = e.target.value;
                         setLines((p) => p.map((row, i) => (i === idx ? { ...row, itemId: val, lotId: "" } : row)));
                       }}
-                      className="input text-xs"
+                      className="input"
                     >
                       <option value="">{t("team.select")} {domain.terms.item.toLowerCase()}...</option>
                       {items.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
@@ -547,7 +547,7 @@ export default function SalesOrdersPage() {
                         const val = e.target.value;
                         setLines((p) => p.map((row, i) => (i === idx ? { ...row, warehouseId: val, binId: "" } : row)));
                       }}
-                      className="input text-xs"
+                      className="input"
                     >
                       <option value="">{t("team.select")} {domain.terms.warehouse.toLowerCase()}...</option>
                       {warehouses.map((w) => <option key={w._id} value={w._id}>{w.name}</option>)}
@@ -562,7 +562,7 @@ export default function SalesOrdersPage() {
                         const val = e.target.value;
                         setLines((p) => p.map((row, i) => (i === idx ? { ...row, binId: val } : row)));
                       }}
-                      className="input text-xs"
+                      className="input"
                     >
                       <option value="">{t("salesOrders.anyBin")}</option>
                       {whBins.map((b) => <option key={b._id} value={b._id}>{b.code}</option>)}
@@ -575,7 +575,7 @@ export default function SalesOrdersPage() {
                         const val = e.target.value;
                         setLines((p) => p.map((row, i) => (i === idx ? { ...row, lotId: val } : row)));
                       }}
-                      className="input text-xs"
+                      className="input"
                     >
                       <option value="">{t("salesOrders.anyLot")}</option>
                       {itemLots.map((l) => <option key={l._id} value={l._id}>{l.lotNumber}</option>)}
@@ -592,7 +592,7 @@ export default function SalesOrdersPage() {
                           const val = e.target.value;
                           setLines((p) => p.map((row, i) => (i === idx ? { ...row, quantity: val } : row)));
                         }}
-                        className="input text-xs"
+                        className="input"
                         placeholder={t("salesOrders.qty")}
                       />
                       {lines.length > 1 && (

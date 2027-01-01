@@ -140,7 +140,7 @@ test.describe("sidebar groups", () => {
     await page.goto("/demo/index.html?path=/items");
     const nav = page.getByRole("navigation", { name: "Primary" });
     await expect(nav.getByRole("link", { name: "Audit log" })).toBeVisible();
-    await nav.getByRole("button", { name: "Intelligence" }).click();
+    await nav.getByRole("button", { name: "Reports" }).click();
     await expect(nav.getByRole("link", { name: "Audit log" })).toBeHidden();
 
     await page.reload();

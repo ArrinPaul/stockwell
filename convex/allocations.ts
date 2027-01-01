@@ -8,6 +8,7 @@ import { orgMutation, orgQuery } from "./lib/orgFunctions";
 import { toPublicUser } from "./lib/auth";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { checkResourceAlert, checkWarehouseAlert, clearAlerts, logAudit } from "./lib/activity";
+import { isModuleEnabled } from "./lib/modules";
 import { applyResourceStockChange, assertBinCapacity } from "./lib/stockLedger";
 import { allocatedQuantityForItem } from "./items";
 
@@ -110,8 +111,44 @@ export const allocateItemToWarehouse = orgMutation({
 
     let lotBatchNumber = args.batchNumber?.trim() || undefined;
     let lotExpiresAt = args.expiresAt;
-    if (args.lotId) {
-      const lot = await ctx.db.get(args.lotId);
+    // A typed batch number is a lot like any other, or a recall and a quality hold would miss it.
+    let lotId = args.lotId;
+    const typedBatch = !lotId && lotBatchNumber && isModuleEnabled((await ctx.db.get(args.organizationId))?.enabledModules, "lots") ? lotBatchNumber : undefined;
+    if (typedBatch) {
+      if (typedBatch.length > 80) throw new ConvexError("Lot number must be 1–80 characters");
+      const orgLots = await ctx.db.query("lots").withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId)).collect();
+      const known = orgLots.find((l) => l.lotNumber.toLowerCase() === typedBatch.toLowerCase());
+      if (known && known.itemId !== args.itemId) {
+        throw new ConvexError(`Batch ${known.lotNumber} already belongs to another item. Use a different batch number.`);
+      }
+      if (known && args.expiresAt !== undefined && known.expiresAt === undefined) await ctx.db.patch(known._id, { expiresAt: args.expiresAt });
+      lotId = known?._id;
+      if (!lotId) {
+        const createdAt = Date.now();
+        lotId = await ctx.db.insert("lots", {
+          organizationId: args.organizationId,
+          itemId: args.itemId,
+          lotNumber: typedBatch,
+          quantity: args.quantity,
+          status: "ACTIVE",
+          expiresAt: args.expiresAt,
+          warehouseId: args.warehouseId,
+          binId: args.binId,
+          createdAt,
+          updatedAt: createdAt,
+        });
+        await logAudit(ctx, {
+          action: "CREATE_LOT",
+          entityType: "lot",
+          entityId: lotId,
+          performedBy: ctx.user._id,
+          organizationId: args.organizationId,
+          details: { itemId: args.itemId, warehouseId: args.warehouseId, lotNumber: typedBatch, quantity: args.quantity, status: "ACTIVE" },
+        });
+      }
+    }
+    if (lotId) {
+      const lot = await ctx.db.get(lotId);
       if (!lot || lot.organizationId !== args.organizationId) {
         throw new ConvexError("Lot not found");
       }
@@ -132,7 +169,9 @@ export const allocateItemToWarehouse = orgMutation({
         lot.quantity -
         placed.reduce((s, a) => s + a.allocatedQuantity, 0) -
         travelling.flatMap((x) => x.slices ?? []).filter((x) => x.lotId === lot._id).reduce((s, x) => s + x.quantity, 0);
-      if (args.quantity > left) throw new ConvexError(`Lot ${lot.lotNumber} has only ${left} units left to allocate, not ${args.quantity}`);
+      // More of a batch arrived than was recorded before: the batch grows. A lot picked from the list keeps its size.
+      if (args.quantity > left && typedBatch) await ctx.db.patch(lot._id, { quantity: lot.quantity + args.quantity - left, updatedAt: Date.now() });
+      else if (args.quantity > left) throw new ConvexError(`Lot ${lot.lotNumber} has only ${left} units left to allocate, not ${args.quantity}`);
       lotBatchNumber = lotBatchNumber ?? lot.lotNumber;
       lotExpiresAt = lotExpiresAt ?? lot.expiresAt;
     }
@@ -142,7 +181,7 @@ export const allocateItemToWarehouse = orgMutation({
     // Step 5: Create allocation record
     const allocationId = await ctx.db.insert("allocations", {
       itemId: args.itemId,
-      lotId: args.lotId,
+      lotId,
       warehouseId: args.warehouseId,
       allocatedQuantity: args.quantity,
       batchNumber: lotBatchNumber,

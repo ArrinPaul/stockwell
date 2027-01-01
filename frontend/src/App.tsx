@@ -236,7 +236,7 @@ function AppRoutes() {
             <Route path="audit-log" element={page(<AuditLogPage />)} />
             <Route path="reports" element={page(<ReportsPage />)} />
             <Route path="team" element={page(<TeamPage />)} />
-            <Route path="settings" element={page(<TeamPage mode="settings" />)} />
+            <Route path="settings" element={page(<TeamPage key="settings" mode="settings" />)} />
             <Route path="custom-fields" element={page(<CustomFieldsPage />)} />
           </Route>
         </Route>

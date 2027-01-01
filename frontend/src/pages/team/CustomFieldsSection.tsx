@@ -98,13 +98,13 @@ export default function CustomFieldsSection() {
               value={cfName}
               onChange={(e) => setCfName(e.target.value)}
               placeholder={t("team.fieldNameEGLot")}
-              className="input text-xs w-44"
+              className="input w-44"
               aria-label={t("team.customFieldName")}
             />
             <select
               value={cfType}
               onChange={(e) => setCfType(e.target.value as typeof cfType)}
-              className="input text-xs w-28"
+              className="input w-28"
               aria-label={t("team.customFieldType")}
             >
               <option value="text">{t("team.text")}</option>
@@ -118,7 +118,7 @@ export default function CustomFieldsSection() {
               value={cfCategory}
               onChange={(e) => setCfCategory(e.target.value)}
               placeholder={t("team.categoryOptional")}
-              className="input text-xs w-36"
+              className="input w-36"
               aria-label={t("team.customFieldCategory")}
             />
             {cfType === "select" && (
@@ -127,7 +127,7 @@ export default function CustomFieldsSection() {
                 value={cfOptions}
                 onChange={(e) => setCfOptions(e.target.value)}
                 placeholder={t("team.optionsCommaSeparated")}
-                className="input text-xs w-44"
+                className="input w-44"
                 aria-label={t("team.customFieldOptions")}
               />
             )}

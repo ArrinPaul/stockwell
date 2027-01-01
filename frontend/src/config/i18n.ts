@@ -37,7 +37,8 @@ export function formatCurrency(
   opts?: { currency?: string; locale?: string }
 ): string {
   const currency = opts?.currency ?? "USD";
-  const locale = opts?.locale === "hi" ? "hi-IN" : "en-US";
+  // Rupees are grouped in lakhs, whatever the language
+  const locale = opts?.locale === "hi" ? "hi-IN" : currency === "INR" ? "en-IN" : "en-US";
   try {
     return new Intl.NumberFormat(locale, {
       style: "currency",

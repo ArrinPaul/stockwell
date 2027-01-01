@@ -324,7 +324,7 @@ export default function SearchBar({
             onChange={(e) => setSearchValue(e.target.value)}
             placeholder={placeholder}
             aria-label={placeholder}
-            className="input pl-10 pr-10 py-2"
+            className="input pl-10 pr-10"
           />
           {searchValue && (
             <button

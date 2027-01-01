@@ -103,10 +103,10 @@ export default function IntegrationsSection() {
                 value={keyName}
                 onChange={(e) => setKeyName(e.target.value)}
                 placeholder={t("team.keyNameEGErp")}
-                className="input text-xs flex-1 min-w-[140px]"
+                className="input flex-1 min-w-[140px]"
                 aria-label={t("team.apiKeyName")}
               />
-              <select value={keyDays} onChange={(e) => setKeyDays(Number(e.target.value))} className="input text-xs w-auto" aria-label={t("team.keyLifetime")}>
+              <select value={keyDays} onChange={(e) => setKeyDays(Number(e.target.value))} className="input w-auto" aria-label={t("team.keyLifetime")}>
                 {KEY_DAYS.map((d) => (
                   <option key={d} value={d}>
                     {t("team.keyDays", { count: d })}
@@ -239,7 +239,7 @@ export default function IntegrationsSection() {
                 value={whUrl}
                 onChange={(e) => setWhUrl(e.target.value)}
                 placeholder="https://example.com/webhook"
-                className="input text-xs flex-1 min-w-[180px]"
+                className="input flex-1 min-w-[180px]"
                 aria-label={t("team.webhookUrl")}
               />
               <label className="flex items-center gap-1.5 w-full text-xs text-[var(--text-secondary)]">
